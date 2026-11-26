@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matematik Oyunları</title>
+<style>
+:root{
+  /* Düzen: tek sütun başlık, altında oyun kartları listesi. Telefonda tek, tablette iki sütun. */
+  --bg:#f4f6fb; --card:#ffffff; --ink:#17243b; --dim:#566883; --line:#d6deec; --accent:#2b59d9; --shadow:rgba(23,36,59,.12);
+  --display:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;
+  --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1624; --card:#18233a; --ink:#e9eef9; --dim:#9aabc9; --line:#2c3b5a; --accent:#8aa9ff; --shadow:rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1624; --card:#18233a; --ink:#e9eef9; --dim:#9aabc9; --line:#2c3b5a; --accent:#8aa9ff; --shadow:rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); -webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 var(--body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:24px 32px;
+}
+.wrap{max-width:860px; margin:0 auto; display:grid; gap:20px}
+h1{margin:0; font:700 clamp(30px,7vw,46px)/1.1 var(--display); text-wrap:balance}
+.sub{margin:6px 0 0; color:var(--dim); max-width:46ch}
+.games{list-style:none; margin:0; padding:0; display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.game{
+  display:flex; align-items:center; gap:16px; padding:14px; min-height:104px; height:100%;
+  background:var(--card); border:2px solid var(--line); border-radius:18px; box-shadow:0 4px 0 var(--shadow);
+  color:inherit; text-decoration:none; min-width:0;
+}
+.game:hover{border-color:var(--accent)}
+.game:active{transform:translateY(2px)}
+.game:focus-visible{outline:3px solid var(--accent); outline-offset:3px}
+.txt{min-width:0; display:grid; gap:2px}
+.tag{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent)}
+.txt h2{margin:0; font:700 22px/1.2 var(--display)}
+.txt p{margin:0; color:var(--dim); font-size:15px}
+.foot{margin:6px 0 0; color:var(--dim); font-size:14px}
+
+/* küçük resimler: her oyunun kendi renk dünyası, tema değişse de sabit */
+.art{position:relative; flex:none; width:80px; height:80px; border-radius:16px; overflow:hidden}
+.art.board{background:#1d2d29; border:3px solid #8c6b45}
+.bx{position:absolute; display:grid; place-items:center; width:30px; height:30px; border-radius:8px; color:#18221f; font:700 17px/1 var(--display); box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.art.cards{background:linear-gradient(145deg,#4338ca,#6d5fe8)}
+.art.cards .c{position:absolute; width:34px; height:44px; border-radius:8px; display:grid; place-items:center; font:700 22px/1 var(--display); box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.art.line{background:#eef4f8; border:2px solid #c9d8e4}
+.art svg{display:block; width:100%; height:100%}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Matematik Oyunları</h1>
+    <p class="sub">Bir oyun seç ve başla. Rekorların sadece bu cihazın tarayıcısında saklanır.</p>
+  </header>
+
+  <ul class="games">
+    <li>
+      <a class="game" href="carpim-kartlari.html">
+        <div class="art cards" aria-hidden="true">
+          <span class="c" style="left:10px; top:14px; background:#fff; color:#1e1b4b">28</span>
+          <span class="c" style="left:36px; top:22px; background:#ffffffcc; color:#4338ca">?</span>
+        </div>
+        <div class="txt">
+          <span class="tag">Çarpım tablosu</span>
+          <h2>Çarpım Kartları</h2>
+          <p>Kartları ezberle, sonra sırayla aç. Yanan oyuncunun sırası geçer. 1 ya da 2 kişi.</p>
+        </div>
+      </a>
+    </li>
+    <li>
+      <a class="game" href="carpim-yagmuru.html">
+        <div class="art board" aria-hidden="true">
+          <span class="bx" style="left:8px; top:6px; background:#f4d35e">7</span>
+          <span class="bx" style="left:36px; top:26px; background:#86c9f0">6</span>
+          <span class="bx" style="left:10px; top:42px; background:#f29bb4">3</span>
+        </div>
+        <div class="txt">
+          <span class="tag">Çarpım tablosu</span>
+          <h2>Çarpım Yağmuru</h2>
+          <p>Düşen kutulardan çarpımı hedefe eşit olan iki sayıyı bul. Süreli.</p>
+        </div>
+      </a>
+    </li>
+    <li>
+      <a class="game" href="yuvarlama-dogrusu.html">
+        <div class="art line" aria-hidden="true">
+          <svg viewBox="0 0 80 80" role="presentation">
+            <line x1="14" y1="52" x2="66" y2="52" stroke="#15324a" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="14" cy="52" r="11" fill="#fff" stroke="#2468e8" stroke-width="2.5"/>
+            <circle cx="66" cy="52" r="11" fill="#fff" stroke="#2468e8" stroke-width="2.5"/>
+            <text x="14" y="52.5" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="700" fill="#15324a" font-family="Trebuchet MS, sans-serif">40</text>
+            <text x="66" y="52.5" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="700" fill="#15324a" font-family="Trebuchet MS, sans-serif">50</text>
+            <rect x="38" y="12" width="26" height="15" rx="4" fill="#f6c445"/>
+            <text x="51" y="19.8" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="700" fill="#3a2c00" font-family="Trebuchet MS, sans-serif">47</text>
+            <path d="M47,27 L51,32 L55,27 Z" fill="#f6c445"/>
+            <line x1="51" y1="32" x2="51" y2="48" stroke="#15324a" stroke-width="1.5"/>
+            <circle cx="51" cy="52" r="3.5" fill="#f6c445" stroke="#15324a" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <span class="tag">Yuvarlama</span>
+          <h2>Yuvarlama Doğrusu</h2>
+          <p>Sayıyı doğruda gör, onluğa ya da yüzlüğe yuvarla. Kolay, Orta ve Zor seviye. Süre yok.</p>
+        </div>
+      </a>
+    </li>
+    <li>
+      <a class="game" href="yuvarlama-yagmuru.html">
+        <div class="art board" aria-hidden="true">
+          <span class="bx" style="left:8px; top:8px; width:34px; background:#86c9f0">47</span>
+          <span class="bx" style="left:38px; top:30px; width:34px; background:#f4d35e">183</span>
+          <span class="bx" style="left:10px; top:46px; width:34px; background:#f5a65b">92</span>
+        </div>
+        <div class="txt">
+          <span class="tag">Yuvarlama</span>
+          <h2>Yuvarlama Yağmuru</h2>
+          <p>Düşen sayılardan yuvarlanınca hedefe eşit olanlara dokun. Yanlışta nedenini gösterir.</p>
+        </div>
+      </a>
+    </li>
+    <li>
+      <a class="game" href="sayi-yagmuru.html">
+        <div class="art board" aria-hidden="true">
+          <span class="bx" style="left:8px; top:8px; background:#c3a6f0">+</span>
+          <span class="bx" style="left:38px; top:24px; background:#f5a65b">×</span>
+          <span class="bx" style="left:12px; top:44px; background:#86c9f0">−</span>
+        </div>
+        <div class="txt">
+          <span class="tag">Dört işlem</span>
+          <h2>Sayı Yağmuru</h2>
+          <p>Düşen sayıları toplama, çıkarma, çarpma ve bölmeyle birleştirip hedef sayıya ulaş.</p>
+        </div>
+      </a>
+    </li>
+  </ul>
+
+  <p class="foot">Bu sayfa veri toplamaz. Hesap ya da giriş gerekmez.</p>
+</main>
+</body>
+</html>

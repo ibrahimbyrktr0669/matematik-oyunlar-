@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Çarpım Kartları</title>
+<style>
+:root{
+  /* Düzen: tek sütun. Üstte oyuncu panelleri, ortada 5x2 kart tahtası, altında durum ve düğmeler. */
+  --bg:#f2f0ff; --card:#ffffff; --ink:#1e1b4b; --dim:#5d5b8a; --line:#d4d0f5;
+  --accent:#4338ca; --accent-ink:#ffffff; --accent-soft:#e7e5ff;
+  --p1:#2563eb; --p1-soft:#dbe7ff; --p2:#d9480f; --p2-soft:#ffe6d5;
+  --good:#128a5b; --good-bg:#dcf5ea; --bad:#d63a3a; --bad-bg:#fde4e4;
+  --back1:#4338ca; --back2:#6d5fe8; --sun:#ffb703; --sun-ink:#3a2900; --shadow:rgba(30,27,75,.18);
+  --display:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141230; --card:#1f1c47; --ink:#ecebff; --dim:#a5a3d6; --line:#37337a;
+    --accent:#8b83ff; --accent-ink:#14123a; --accent-soft:#2a2766;
+    --p1:#6ea0ff; --p1-soft:#1d2f5c; --p2:#ff9a5c; --p2-soft:#4a2a14;
+    --good:#4fd39b; --good-bg:#12372b; --bad:#ff7b7b; --bad-bg:#431c1c;
+    --back1:#4f46e5; --back2:#7468f0; --sun:#ffb703; --sun-ink:#3a2900; --shadow:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141230; --card:#1f1c47; --ink:#ecebff; --dim:#a5a3d6; --line:#37337a;
+  --accent:#8b83ff; --accent-ink:#14123a; --accent-soft:#2a2766;
+  --p1:#6ea0ff; --p1-soft:#1d2f5c; --p2:#ff9a5c; --p2-soft:#4a2a14;
+  --good:#4fd39b; --good-bg:#12372b; --bad:#ff7b7b; --bad-bg:#431c1c;
+  --back1:#4f46e5; --back2:#7468f0; --sun:#ffb703; --sun-ink:#3a2900; --shadow:rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--body); font-size:16px; line-height:1.45;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:16px;
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{max-width:660px; margin:0 auto; display:grid; gap:14px}
+button,input{font:inherit; color:inherit}
+button{cursor:pointer}
+button:focus-visible, input:focus-visible{outline:3px solid var(--accent); outline-offset:3px}
+h1{font:600 clamp(26px,6vw,38px)/1.1 var(--display); margin:0; text-wrap:balance}
+.lbl{display:block; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:8px}
+.panel{background:var(--card); border:2px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 4px 0 var(--shadow); min-width:0}
+.top{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap}
+.tabletag{font:500 clamp(18px,4vw,24px)/1 var(--display); color:var(--accent)}
+
+/* menü */
+.menu{display:grid; gap:18px}
+.menu p{margin:0; color:var(--dim); max-width:52ch}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{min-height:46px; min-width:46px; padding:0 16px; border-radius:12px; border:2px solid var(--line); background:var(--card); font:500 20px/1 var(--display)}
+.chip[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.names{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.names label{display:grid; gap:4px; font-size:13px; font-weight:700; color:var(--dim)}
+.names input{min-height:48px; padding:0 14px; border-radius:12px; border:2px solid var(--line); background:var(--card); font-size:18px; min-width:0; width:100%}
+.primary{min-height:54px; padding:0 30px; border:0; border-radius:14px; background:var(--accent); color:var(--accent-ink); font:600 24px/1 var(--display); box-shadow:0 4px 0 var(--shadow)}
+.primary:active{transform:translateY(2px)}
+.ghost{min-height:46px; padding:0 20px; border-radius:12px; border:2px solid var(--line); background:transparent; font:500 19px/1 var(--display)}
+
+/* oyuncular */
+.players{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px}
+.pl{border:3px solid var(--line); border-radius:16px; padding:8px 12px; background:var(--card); display:grid; gap:2px; min-width:0; transition:border-color .2s, background .2s}
+.pl.p0{--pc:var(--p1); --pcs:var(--p1-soft)}
+.pl.p1{--pc:var(--p2); --pcs:var(--p2-soft)}
+.pl.on{border-color:var(--pc); background:var(--pcs)}
+.pl .nm{font:600 clamp(18px,4.4vw,24px)/1.2 var(--display); overflow-wrap:anywhere; color:var(--pc)}
+.pl .st{font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; display:flex; flex-wrap:wrap; column-gap:10px}
+.pl .st span{white-space:nowrap}
+.pl.on .st{color:var(--ink)}
+
+/* durum */
+.status{display:grid; gap:10px; text-align:center; justify-items:center}
+.msg{font:500 clamp(20px,4.6vw,28px)/1.25 var(--display); text-wrap:balance; max-width:32ch}
+.msg.bad{color:var(--bad)}
+.msg.good{color:var(--good)}
+.strip{display:flex; gap:4px; flex-wrap:wrap; justify-content:center}
+.sq{min-width:30px; height:28px; padding:0 3px; border-radius:8px; border:2px dashed var(--line); font:600 14px/24px var(--display); text-align:center; color:var(--ink); font-variant-numeric:tabular-nums}
+.sq.on{border-style:solid; border-color:var(--sc,var(--accent)); background:var(--scs,var(--accent-soft))}
+.timebar{height:8px; width:min(360px,100%); border-radius:5px; background:var(--line); overflow:hidden}
+.timebar i{display:block; height:100%; width:100%; background:var(--accent); transition:width 1s linear}
+.acts{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+
+/* tahta */
+.board{position:relative; width:100%}
+.card{position:absolute; left:0; top:0; width:var(--w); height:var(--h); padding:0; border:0; background:none; perspective:800px; transition:transform .5s cubic-bezier(.4,.1,.2,1)}
+.inner{position:absolute; inset:0; transform-style:preserve-3d; transition:transform .45s}
+.card.up .inner{transform:rotateY(180deg)}
+.face{position:absolute; inset:0; display:grid; place-items:center; border-radius:calc(var(--w) * .12); backface-visibility:hidden; -webkit-backface-visibility:hidden; box-shadow:0 3px 0 var(--shadow)}
+.face.back{
+  background:
+    radial-gradient(circle, rgba(255,255,255,.28) 0 3px, transparent 3.5px) 0 0/16px 16px,
+    linear-gradient(145deg, var(--back1), var(--back2));
+  border:3px solid rgba(255,255,255,.55);
+}
+.face.back::after{content:"?"; font:600 calc(var(--w) * .5)/1 var(--display); color:rgba(255,255,255,.8)}
+.face.front{
+  transform:rotateY(180deg); background:var(--card); border:4px solid var(--accent); color:var(--ink);
+  font:600 calc(var(--w) * .44)/1 var(--display); font-variant-numeric:tabular-nums;
+}
+.face.front.long{font-size:calc(var(--w) * .36)}
+.card.ok.p0 .front{border-color:var(--p1); background:var(--p1-soft)}
+.card.ok.p1 .front{border-color:var(--p2); background:var(--p2-soft)}
+.card.bad .front{border-color:var(--bad); background:var(--bad-bg); color:var(--bad)}
+.card.bad .inner{animation:shake .4s .35s}
+.card.win .inner{animation:hop .6s ease-in-out 2}
+.card:not(.up):not(:disabled):hover .back{filter:brightness(1.12)}
+.card:disabled{cursor:default}
+@keyframes shake{0%,100%{transform:rotateY(180deg) translateX(0)}25%{transform:rotateY(180deg) translateX(-6px)}75%{transform:rotateY(180deg) translateX(6px)}}
+@keyframes hop{0%,100%{transform:rotateY(180deg) translateY(0)}50%{transform:rotateY(180deg) translateY(-10px)}}
+
+@media (min-width:700px){
+  body{font-size:19px}
+  .wrap{max-width:860px; gap:18px}
+  .panel{padding:24px}
+  .chip{min-height:56px; min-width:56px; font-size:24px; padding:0 22px}
+  .primary{min-height:64px; font-size:30px; padding:0 40px}
+  .ghost{min-height:56px; font-size:23px}
+  .pl{padding:12px 18px}
+  .pl .st{font-size:16px}
+  .sq{min-width:44px; height:38px; font-size:19px; line-height:34px}
+  .strip{gap:6px}
+  .names input{min-height:56px; font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}.backlink{display:block;width:fit-content;margin:0 auto;padding:18px 8px 8px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;opacity:.78}</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>Çarpım Kartları</h1>
+    <div class="tabletag" id="tableTag" hidden></div>
+  </header>
+
+  <section class="panel menu" id="menu">
+    <p id="intro"></p>
+    <div>
+      <span class="lbl">Hangi tablo</span>
+      <div class="chips" id="tableChips" role="group" aria-label="Hangi tablo"></div>
+    </div>
+    <div>
+      <span class="lbl">Oyuncu sayısı</span>
+      <div class="chips" id="playerChips" role="group" aria-label="Oyuncu sayısı"></div>
+    </div>
+    <div class="names" id="names">
+      <label for="p1name"><span id="p1lbl">Oyuncu adı</span><input id="p1name" type="text" maxlength="14" placeholder="1. Oyuncu" autocomplete="off"></label>
+      <label for="p2name" id="p2wrap"><span>2. oyuncu adı</span><input id="p2name" type="text" maxlength="14" placeholder="2. Oyuncu" autocomplete="off"></label>
+    </div>
+    <div>
+      <span class="lbl">Ezber süresi</span>
+      <div class="chips" id="previewChips" role="group" aria-label="Ezber süresi"></div>
+    </div>
+    <div>
+      <span class="lbl">Sıradaki sayıyı göster</span>
+      <div class="chips" id="hintChips" role="group" aria-label="Sıradaki sayıyı göster"></div>
+    </div>
+    <button class="primary" id="startBtn" type="button" style="justify-self:start">Başla</button>
+  </section>
+
+  <section class="players" id="players" hidden></section>
+
+  <section id="boardWrap" hidden>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="status" id="statusBox" hidden>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="timebar" id="timebar" hidden aria-hidden="true"><i id="timefill"></i></div>
+    <div class="strip" id="strip" aria-hidden="true"></div>
+    <div class="acts">
+      <button class="primary" id="mainBtn" type="button" hidden></button>
+      <button class="ghost" id="menuBtn" type="button">Menü</button>
+    </div>
+  </section>
+</main>
+<a class="backlink" href="./">← Tüm oyunlar</a>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var GAP = 8, COLS = 5, N = 10;
+  var S = {table:4, players:1, preview:20, hint:false, names:['1. Oyuncu', '2. Oyuncu'],
+           cards:[], next:0, turn:0, starter:0, phase:'menu', best:[0, 0], burns:[0, 0], wins:[0, 0],
+           run:0, left:0, iv:null, previewResolve:null, expected:0};
+  var boardEl = $('board');
+
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function nm(i){ return S.names[i]; }
+  function bestKey(){ return 'carpimKartlari.best.' + S.table; }
+  function getBest(){ try { var v = parseInt(localStorage.getItem(bestKey()), 10); return isNaN(v) ? null : v; } catch (e) { return null; } }
+  function setBest(v){ try { localStorage.setItem(bestKey(), String(v)); } catch (e) {} }
+
+  function randomPerm(){
+    var p, tries = 0, fixed;
+    do {
+      p = shuffle([0,1,2,3,4,5,6,7,8,9]);
+      fixed = 0;
+      for (var i = 0; i < N; i++){ if (p[i] === i) fixed++; }
+      tries++;
+    } while (fixed > 1 && tries < 80);
+    return p;
+  }
+
+  /* ---------- tahta ---------- */
+  function layout(){
+    var bw = boardEl.clientWidth || 300;
+    var w = Math.floor((bw - GAP * (COLS - 1)) / COLS);
+    var h = Math.round(w * 1.25);
+    boardEl.style.setProperty('--w', w + 'px');
+    boardEl.style.setProperty('--h', h + 'px');
+    boardEl.style.height = (h * 2 + GAP) + 'px';
+    S.cw = w; S.ch = h;
+    S.cards.forEach(place);
+  }
+
+  function place(c){
+    var col = c.slot % COLS, row = Math.floor(c.slot / COLS);
+    c.el.style.transform = 'translate(' + (col * (S.cw + GAP)) + 'px,' + (row * (S.ch + GAP)) + 'px)';
+    aria(c);
+  }
+
+  function aria(c){
+    c.el.setAttribute('aria-label', 'Kart ' + (c.slot + 1) + (c.el.classList.contains('up') ? ': ' + c.val : ', kapalı'));
+  }
+
+  function buildCards(){
+    boardEl.innerHTML = '';
+    S.cards = [];
+    for (var k = 1; k <= N; k++){
+      var val = S.table * k;
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'card';
+      el.innerHTML = '<span class="inner"><span class="face back"></span><span class="face front' + (String(val).length >= 3 ? ' long' : '') + '">' + val + '</span></span>';
+      var c = {k: k, val: val, slot: k - 1, el: el};
+      el.addEventListener('click', (function(card){ return function(){ onCard(card); }; })(c));
+      boardEl.appendChild(el);
+      S.cards.push(c);
+    }
+    layout();
+  }
+
+  function setUp(c, on){
+    c.el.classList.toggle('up', on);
+    aria(c);
+  }
+
+  function lockCards(lock){
+    S.cards.forEach(function(c){ c.el.disabled = lock; });
+  }
+
+  /* ---------- arayüz ---------- */
+  function renderPlayers(){
+    var box = $('players');
+    box.innerHTML = '';
+    for (var i = 0; i < S.players; i++){
+      var d = document.createElement('div');
+      d.className = 'pl p' + i + (S.phase === 'play' || S.phase === 'burn' || S.phase === 'wait' ? (i === S.turn ? ' on' : '') : '');
+      var n = document.createElement('div');
+      n.className = 'nm';
+      n.textContent = nm(i);
+      var s = document.createElement('div');
+      s.className = 'st';
+      var parts = ['Yanma: ' + S.burns[i]];
+      if (S.players === 2) parts.push('Tur: ' + S.wins[i]);
+      parts.push('En iyi: ' + S.best[i] + '/' + N);
+      parts.forEach(function(t){
+        var sp = document.createElement('span');
+        sp.textContent = t;
+        s.appendChild(sp);
+      });
+      d.appendChild(n); d.appendChild(s);
+      box.appendChild(d);
+    }
+  }
+
+  function renderStrip(){
+    var strip = $('strip');
+    if (!strip.children.length){
+      for (var k = 1; k <= N; k++){
+        var q = document.createElement('div');
+        q.className = 'sq';
+        strip.appendChild(q);
+      }
+    }
+    var inPlay = S.phase === 'play' || S.phase === 'burn' || S.phase === 'wait' || S.phase === 'won';
+    for (var i = 0; i < N; i++){
+      var q2 = strip.children[i];
+      var done = inPlay && i < S.next;
+      q2.className = 'sq' + (done ? ' on' : '');
+      q2.style.setProperty('--sc', S.turn === 0 ? 'var(--p1)' : 'var(--p2)');
+      q2.style.setProperty('--scs', S.turn === 0 ? 'var(--p1-soft)' : 'var(--p2-soft)');
+      q2.textContent = done ? S.table * (i + 1) : '';
+    }
+  }
+
+  function say(text, kind){
+    var m = $('msg');
+    m.textContent = text;
+    m.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function setMain(text, handler){
+    var b = $('mainBtn');
+    if (!text){ b.hidden = true; return; }
+    b.textContent = text;
+    b.onclick = handler;
+    b.hidden = false;
+  }
+
+  function refresh(){
+    renderPlayers();
+    renderStrip();
+  }
+
+  function view(name){
+    $('menu').hidden = name !== 'menu';
+    $('players').hidden = name === 'menu';
+    $('boardWrap').hidden = name === 'menu';
+    $('statusBox').hidden = name === 'menu';
+    $('tableTag').hidden = name === 'menu';
+    if (name !== 'menu') layout();
+  }
+
+  /* ---------- tur akışı ---------- */
+  async function startRound(){
+    S.run++;
+    var run = S.run;
+    clearInterval(S.iv);
+    S.next = 0;
+    S.turn = S.starter;
+    S.phase = 'preview';
+    $('tableTag').textContent = S.table + "'ün katları";
+    view('game');
+    buildCards();
+    S.cards.forEach(function(c){ setUp(c, true); });
+    lockCards(true);
+    refresh();
+    setMain('Hazırım', function(){ if (S.previewResolve) S.previewResolve(); });
+
+    await new Promise(function(resolve){
+      S.previewResolve = resolve;
+      S.left = S.preview;
+      var tb = $('timebar'), tf = $('timefill');
+      tb.hidden = false;
+      tf.style.transition = 'none';
+      tf.style.width = '100%';
+      void tf.offsetWidth;
+      tf.style.transition = '';
+      say('Kartları ezberle! ' + S.left + ' sn');
+      requestAnimationFrame(function(){ tf.style.width = '0%'; tf.style.transition = 'width ' + S.preview + 's linear'; });
+      S.iv = setInterval(function(){
+        if (S.run !== run){ clearInterval(S.iv); return; }
+        S.left--;
+        say('Kartları ezberle! ' + Math.max(0, S.left) + ' sn');
+        if (S.left <= 0){ clearInterval(S.iv); resolve(); }
+      }, 1000);
+    });
+    clearInterval(S.iv);
+    S.previewResolve = null;
+    if (S.run !== run) return;
+    $('timebar').hidden = true;
+    setMain(null);
+
+    S.phase = 'shuffle';
+    say('Kartlar kapanıyor...');
+    S.cards.forEach(function(c){ setUp(c, false); });
+    await sleep(700);
+    if (S.run !== run) return;
+    say('Kartlar karışıyor...');
+    for (var pass = 0; pass < 4; pass++){
+      var p = pass === 3 ? randomPerm() : shuffle([0,1,2,3,4,5,6,7,8,9]);
+      S.cards.forEach(function(c, i){ c.slot = p[i]; place(c); });
+      await sleep(600);
+      if (S.run !== run) return;
+    }
+    S.phase = 'play';
+    lockCards(false);
+    announceTurn();
+    refresh();
+  }
+
+  function announceTurn(){
+    var exp = S.table * (S.next + 1);
+    var who = S.players === 2 ? nm(S.turn) + ' oynuyor. ' : '';
+    say(who + (S.hint ? 'Sırada: ' + exp : 'Sıradaki kartı aç.'));
+  }
+
+  function onCard(c){
+    if (S.phase !== 'play' || c.el.classList.contains('up')) return;
+    var exp = S.table * (S.next + 1);
+    if (c.val === exp){
+      c.el.classList.add('ok', 'p' + S.turn);
+      setUp(c, true);
+      S.next++;
+      if (S.next > S.best[S.turn]) S.best[S.turn] = S.next;
+      if (S.next === N){ win(); return; }
+      announceTurn();
+      refresh();
+    } else {
+      S.phase = 'burn';
+      S.burns[S.turn]++;
+      S.expected = exp;
+      c.el.classList.add('bad');
+      setUp(c, true);
+      lockCards(true);
+      var other = S.players === 2 ? 1 - S.turn : S.turn;
+      say((S.players === 2 ? nm(S.turn) + ' yandı!' : 'Yandın!') + ' Sıradaki ' + exp + ' olmalıydı, açılan kart ' + c.val + '.', 'bad');
+      setMain(S.players === 2 ? nm(other) + ' başlasın' : 'Baştan dene', continueAfterBurn);
+      refresh();
+    }
+  }
+
+  async function continueAfterBurn(){
+    if (S.phase !== 'burn') return;
+    var run = S.run;
+    S.phase = 'wait';
+    setMain(null);
+    S.cards.forEach(function(c){
+      c.el.classList.remove('ok', 'p0', 'p1', 'bad');
+      setUp(c, false);
+    });
+    S.next = 0;
+    if (S.players === 2) S.turn = 1 - S.turn;
+    refresh();
+    await sleep(600);
+    if (S.run !== run) return;
+    S.phase = 'play';
+    lockCards(false);
+    announceTurn();
+    refresh();
+  }
+
+  function win(){
+    S.phase = 'won';
+    S.wins[S.turn]++;
+    lockCards(true);
+    S.cards.forEach(function(c){ c.el.classList.add('win'); });
+    if (S.players === 2){
+      say(nm(S.turn) + ' kazandı! ' + nm(S.turn) + ' ' + N + ' kartı sırayla açtı.', 'good');
+    } else {
+      var burns = S.burns[0], prev = getBest(), rec = prev === null || burns < prev;
+      if (rec) setBest(burns);
+      say('Tamamladın! ' + burns + ' kez yandın' + (rec ? '. Yeni en iyi sonuç!' : '. En iyi: ' + prev + ' yanma.'), 'good');
+    }
+    setMain('Yeni tur', function(){
+      if (S.players === 2) S.starter = 1 - S.starter;
+      S.burns = [0, 0];
+      startRound();
+    });
+    refresh();
+  }
+
+  function toMenu(){
+    S.run++;
+    clearInterval(S.iv);
+    S.phase = 'menu';
+    setMain(null);
+    $('timebar').hidden = true;
+    view('menu');
+  }
+
+  function newMatch(){
+    S.names[0] = ($('p1name').value || '').trim() || (S.players === 2 ? '1. Oyuncu' : 'Oyuncu');
+    S.names[1] = ($('p2name').value || '').trim() || '2. Oyuncu';
+    S.best = [0, 0]; S.burns = [0, 0]; S.wins = [0, 0]; S.starter = 0;
+    startRound();
+  }
+
+  /* ---------- menü ---------- */
+  function chipGroup(el, items, current, onPick){
+    el.innerHTML = '';
+    items.forEach(function(it){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = it[1];
+      b.setAttribute('aria-pressed', current() === it[0] ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        onPick(it[0]);
+        el.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function syncMenu(){
+    var t = S.table;
+    $('intro').textContent = 'Kartlarda ' + t + "'ün katları var: " + t + ', ' + (2 * t) + ', ' + (3 * t) + ' ... ' + (10 * t) + '. Önce hepsi açık gösterilir, sonra kapanıp karışır. Kartları ' + t + "'den başlayarak sırayla aç. Yanlış kart açan yanar, kartlar kapanır ama yerleri değişmez ve sıra diğer oyuncuya geçer.";
+    $('p2wrap').hidden = S.players !== 2;
+    $('p1lbl').textContent = S.players === 2 ? '1. oyuncu adı' : 'Oyuncu adı';
+  }
+
+  chipGroup($('tableChips'), [2,3,4,5,6,7,8,9,10].map(function(n){ return [n, String(n)]; }), function(){ return S.table; }, function(v){ S.table = v; syncMenu(); });
+  chipGroup($('playerChips'), [[1, '1 oyuncu'], [2, '2 oyuncu']], function(){ return S.players; }, function(v){ S.players = v; syncMenu(); });
+  chipGroup($('previewChips'), [[10, '10 sn'], [20, '20 sn'], [30, '30 sn']], function(){ return S.preview; }, function(v){ S.preview = v; });
+  chipGroup($('hintChips'), [[false, 'Kapalı'], [true, 'Açık']], function(){ return S.hint; }, function(v){ S.hint = v; });
+
+  $('startBtn').addEventListener('click', newMatch);
+  $('menuBtn').addEventListener('click', toMenu);
+  window.addEventListener('resize', function(){ if (S.phase !== 'menu') layout(); });
+  syncMenu();
+  view('menu');
+})();
+</script>
+</body>
+</html>

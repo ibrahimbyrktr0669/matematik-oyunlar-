@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yuvarlama Yağmuru</title>
+<style>
+:root{
+  /* Düzen: dar tek sütun. Üstte skor, ortada tahta gibi oyun alanı, altta duraklat ve menü. */
+  --bg:#141d1b; --board:#1d2d29; --frame:#8c6b45; --chalk:#f2efe4; --dim:#9db1a8;
+  --yellow:#f4d35e; --blue:#86c9f0; --pink:#f29bb4; --orange:#f5a65b;
+  --ink:#18221f; --warn:#f06e64; --btn:#263a35; --line:#3a5249; --grid:rgba(242,239,228,.06);
+  --danger-tint:rgba(240,110,100,.12); --scrim:rgba(20,29,27,.92); --shadow:rgba(0,0,0,.35);
+  --display:'Chalkboard SE','Segoe Print','Comic Sans MS','Marker Felt','Trebuchet MS',system-ui,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--chalk); font-family:var(--body); font-size:15px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:14px;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+}
+.app{max-width:440px; margin:0 auto; display:grid; gap:10px}
+header{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap}
+h1{margin:0; font:400 32px/1 var(--display); letter-spacing:.01em; text-wrap:balance}
+.hud{display:flex; gap:12px}
+.timebar{height:8px; border-radius:4px; background:var(--btn); overflow:hidden}
+.timebar i{display:block; height:100%; width:100%; background:var(--blue); transition:width 1s linear, background .3s}
+.timebar i.low{background:var(--warn)}
+.stat{display:grid; gap:2px; text-align:right}
+.stat span{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim)}
+.stat b{font:400 24px/1 var(--display); font-variant-numeric:tabular-nums}
+.target{display:flex; align-items:center; justify-content:center; gap:14px; min-width:0}
+.target small{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
+.target output{
+  font:400 58px/1 var(--display); color:var(--yellow); min-width:2ch; text-align:center;
+  border-bottom:3px dashed var(--line); padding:0 10px 4px; font-variant-numeric:tabular-nums;
+}
+.target output.bump{animation:bump .45s ease-out}
+.board{
+  position:relative; margin:0 auto; overflow:hidden; touch-action:manipulation;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    var(--board);
+  border:4px solid var(--frame); border-radius:8px; box-shadow:0 4px 0 var(--shadow);
+}
+.board::before{content:""; position:absolute; left:0; right:0; top:0; height:var(--cell); background:var(--danger-tint); pointer-events:none}
+.tile{position:absolute; left:0; top:0; width:var(--cell); height:var(--cell); transition:transform var(--tick,.7s) linear; cursor:pointer}
+.face{
+  position:absolute; inset:3px; display:grid; place-items:center; border-radius:10px;
+  font-family:var(--display); font-size:calc(var(--cell) * .5); line-height:1; color:var(--ink);
+  background:var(--yellow); box-shadow:0 3px 0 var(--shadow); font-variant-numeric:tabular-nums;
+  transition:transform .12s, opacity .18s, outline-color .12s;
+  outline:3px solid transparent;
+}
+.c1 .face{background:var(--yellow)} .c2 .face{background:var(--blue)} .c3 .face{background:var(--pink)} .c4 .face{background:var(--orange)}
+.tile.sel .face{outline-color:var(--chalk); transform:scale(1.08)}
+.tile.pop{pointer-events:none} .tile.pop .face{animation:pop .35s ease-out forwards}
+.tile.shake .face{animation:shake .3s}
+@keyframes pop{0%{transform:scale(1);opacity:1}40%{transform:scale(1.35);opacity:1}100%{transform:scale(1.7);opacity:0}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.overlay{position:absolute; inset:0; z-index:5; display:grid; align-content:center; justify-items:center; gap:8px; padding:12px; overflow:auto; text-align:center; background:var(--scrim)}
+.overlay h2{margin:0; font:400 34px/1.1 var(--display); text-wrap:balance}
+.overlay p{margin:0; max-width:32ch; line-height:1.45; color:var(--dim)}
+.opts{display:grid; gap:6px; justify-items:center}
+.lbl{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim)}
+.chips{display:flex; flex-wrap:wrap; justify-content:center; gap:6px; max-width:340px}
+.chip{min-width:40px; height:34px; padding:0 10px; border-radius:10px; border:2px solid var(--line); background:var(--btn); font:400 20px/1 var(--display)}
+.chip[aria-pressed="true"]{background:var(--yellow); color:var(--ink); border-color:var(--yellow)}
+.status{display:grid; gap:2px; text-align:center; min-height:48px}
+.expr{font:400 26px/1.2 var(--display); font-variant-numeric:tabular-nums}
+.msg{font-size:13px; color:var(--dim)}
+button{font:inherit; color:inherit; cursor:pointer}
+button:focus-visible{outline:2px solid var(--yellow); outline-offset:2px}
+.row{display:flex; gap:10px}
+.small-btn{flex:1; height:40px; border-radius:10px; border:2px solid var(--line); background:transparent; font-size:14px; font-weight:700}
+.primary{padding:10px 26px; border-radius:12px; border:0; background:var(--yellow); color:var(--ink); font:400 24px/1 var(--display); box-shadow:0 3px 0 var(--shadow)}
+@media (min-width:700px){
+  .app{max-width:720px; gap:14px}
+  h1{font-size:46px}
+  .hud{gap:22px}
+  .stat span{font-size:13px}
+  .stat b{font-size:34px}
+  .timebar{height:12px; border-radius:6px}
+  .target small{font-size:15px}
+  .target output{font-size:92px; border-bottom-width:4px}
+  .expr{font-size:40px}
+  .msg{font-size:18px}
+  .status{min-height:72px}
+  .small-btn{height:58px; font-size:19px; border-radius:14px}
+  .overlay{gap:12px}
+  .overlay h2{font-size:clamp(30px, calc(var(--cell) * .55), 52px)}
+  .overlay p{font-size:clamp(15px, calc(var(--cell) * .24), 21px); max-width:36ch}
+  .opts{gap:10px}
+  .lbl{font-size:13px}
+  .chips{gap:10px; max-width:520px}
+  .chip{min-width:clamp(42px, calc(var(--cell) * .68), 62px); height:clamp(36px, calc(var(--cell) * .58), 52px); font-size:clamp(20px, calc(var(--cell) * .3), 28px); border-radius:12px}
+  .primary{font-size:clamp(24px, calc(var(--cell) * .4), 34px); padding:12px 36px}
+}
+@media (min-width:900px) and (orientation:landscape){
+  .app{
+    max-width:1100px; column-gap:28px; align-items:start;
+    grid-template-columns:minmax(300px, 1fr) auto;
+    grid-template-rows:auto auto auto auto auto 1fr;
+    grid-template-areas:"head board" "bar board" "target board" "status board" "btns board" "fill board";
+  }
+  header{grid-area:head}
+  .timebar{grid-area:bar}
+  .target{grid-area:target; justify-content:flex-start}
+  .board{grid-area:board; margin:0}
+  .status{grid-area:status; text-align:left}
+  .row{grid-area:btns}
+}
+.face.small{font-size:calc(var(--cell) * .4)}
+.note{display:grid; gap:6px; justify-items:center; max-width:34ch}
+.note p{margin:0; font-size:15px; line-height:1.4}
+.bignum{display:flex; gap:4px; justify-content:center; font:400 clamp(40px, calc(var(--cell) * .9), 72px)/1 var(--display); font-variant-numeric:tabular-nums}
+.bignum span{padding:0 6px; border-radius:8px}
+.bignum .hl{background:var(--yellow); color:var(--ink)}
+.bignum.mini{font-size:24px; gap:2px; flex:none}
+.bignum.mini span{padding:0 3px; border-radius:5px}
+.mlist{display:grid; gap:6px; width:100%; max-width:380px; text-align:left}
+.mhead{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); text-align:center}
+.mrow{display:flex; align-items:center; gap:10px; border:2px solid var(--line); border-radius:10px; padding:5px 10px; font-size:14px; line-height:1.3}
+.mrow .txt{min-width:0}
+.mok{text-align:center; color:var(--yellow); font:400 22px/1.2 var(--display)}
+@media (min-width:700px){
+  .note{max-width:40ch; gap:10px}
+  .note p{font-size:21px}
+  .mhead{font-size:13px}
+  .mrow{font-size:19px; padding:8px 14px}
+  .bignum.mini{font-size:34px}
+  .mlist{max-width:560px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}.backlink{display:block;width:fit-content;margin:0 auto;padding:18px 8px 8px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;opacity:.78}</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Yuvarlama Yağmuru</h1>
+    <div class="hud" aria-live="polite">
+      <div class="stat"><span>Süre</span><b id="time">60</b></div>
+      <div class="stat"><span>Skor</span><b id="score">0</b></div>
+      <div class="stat"><span>Seviye</span><b id="level">1</b></div>
+      <div class="stat"><span>Rekor</span><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="timebar" aria-hidden="true"><i id="timeFill"></i></div>
+
+  <div class="target"><small id="tLabel">Hedef</small><output id="target">–</output></div>
+
+  <div class="board" id="board">
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Yuvarlama Yağmuru</h2>
+      <p id="ovText">Yuvarlanınca hedefe eşit olan kutulara dokun. Basamak 5 veya büyükse yukarı, 4 veya küçükse aşağı yuvarla.</p>
+      <div class="note" id="note" hidden></div>
+      <div class="mlist" id="mlist" hidden></div>
+      <div class="opts" id="opts">
+        <small class="lbl">Konu</small>
+        <div class="chips" id="chips" role="group" aria-label="Konu"></div>
+        <small class="lbl">Süre</small>
+        <div class="chips" id="durChips" role="group" aria-label="Süre"></div>
+        <small class="lbl">Yanlışta dur</small>
+        <div class="chips" id="stopChips" role="group" aria-label="Yanlışta dur"></div>
+      </div>
+      <button class="primary" id="ovBtn" type="button">Başla</button>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="expr" id="expr">Hazır mısın?</div>
+    <div class="msg" id="msg" aria-live="polite">&nbsp;</div>
+  </div>
+
+  <div class="row">
+    <button class="small-btn" id="pauseBtn" type="button">Duraklat</button>
+    <button class="small-btn" id="menuBtn" type="button">Konu seç</button>
+  </div>
+</main>
+<a class="backlink" href="./">← Tüm oyunlar</a>
+
+<script>
+(function(){
+  var COLS = 4, ROWS = 10, NEED = 3;
+  var $ = function(id){ return document.getElementById(id); };
+  var boardEl = $('board'), scoreEl = $('score'), levelEl = $('level'), bestEl = $('best');
+  var targetEl = $('target'), tLabel = $('tLabel'), exprEl = $('expr'), msgEl = $('msg');
+  var overlay = $('overlay'), ovTitle = $('ovTitle'), ovText = $('ovText'), ovBtn = $('ovBtn');
+  var chipsEl = $('chips'), durChipsEl = $('durChips'), optsEl = $('opts');
+  var stopChipsEl = $('stopChips'), noteEl = $('note'), mlistEl = $('mlist');
+  var pauseBtn = $('pauseBtn'), menuBtn = $('menuBtn'), timeEl = $('time'), timeFill = $('timeFill');
+
+  var cell = 60, tiles = [], grid = [], nextId = 1, timer = null, clk = null;
+  var S = {score:0, level:1, hits:0, got:0, streak:0, target:0, base:10, mode:'on',
+           running:false, paused:false, t:0, best:0, dur:60, left:60, stop:true, mistakes:[]};
+
+  function loadBest(){
+    try { S.best = parseInt(localStorage.getItem('yuvarlamaYagmuru.best.' + S.mode + '.' + S.dur), 10) || 0; } catch (e) { S.best = 0; }
+  }
+  loadBest();
+
+  function rand(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function tickMs(){ return Math.max(340, 760 - (S.level - 1) * 45); }
+  function spawnEvery(){ return S.level < 4 ? 3 : 2; }
+  function roundTo(v, b){ return Math.floor((v + b / 2) / b) * b; }
+  function range(){ return S.mode === 'on' ? [11, 399] : [101, 999]; }
+  function modeName(){ return S.mode === 'on' ? 'Onluğa yuvarlama' : S.mode === 'yuz' ? 'Yüzlüğe yuvarlama' : 'Karışık yuvarlama'; }
+
+  function resetGrid(){
+    grid = [];
+    for (var c = 0; c < COLS; c++){ grid.push(new Array(ROWS).fill(null)); }
+  }
+
+  function layout(){
+    var land = window.matchMedia ? window.matchMedia('(min-width:900px) and (orientation:landscape)').matches : false;
+    var wide = window.innerWidth >= 700;
+    var availW, availH;
+    if (land){
+      availW = Math.min(window.innerWidth - 32, 1100) - 340 - 8;
+      availH = window.innerHeight - 70;
+    } else {
+      availW = Math.min(window.innerWidth - 32, wide ? 720 : 440) - 8;
+      availH = window.innerHeight - (wide ? 410 : 280);
+    }
+    cell = Math.max(34, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+    boardEl.style.width = (cell * COLS + 8) + 'px';
+    boardEl.style.height = (cell * ROWS + 8) + 'px';
+    boardEl.style.setProperty('--cell', cell + 'px');
+    tiles.forEach(place);
+  }
+
+  function place(t){
+    t.el.style.transform = 'translate(' + (t.col * cell) + 'px,' + (t.row * cell) + 'px)';
+  }
+
+  function makeTile(val, col, row){
+    var id = nextId++;
+    var el = document.createElement('div');
+    el.className = 'tile c' + (id % 4 + 1);
+    var face = document.createElement('div');
+    face.className = 'face' + (val >= 100 ? ' small' : '');
+    face.textContent = val;
+    el.appendChild(face);
+    var t = {id: id, val: val, col: col, row: row, el: el};
+    el.dataset.id = id;
+    tiles.push(t);
+    grid[col][row] = t;
+    place(t);
+    boardEl.insertBefore(el, overlay);
+    return t;
+  }
+
+  function ensureTile(val){
+    var free = [];
+    for (var c = 0; c < COLS; c++){ if (!grid[c][0]) free.push(c); }
+    if (free.length) makeTile(val, pick(free), 0);
+  }
+
+  function removeTile(t, cls, delay){
+    grid[t.col][t.row] = null;
+    var i = tiles.indexOf(t);
+    if (i >= 0) tiles.splice(i, 1);
+    t.el.classList.add(cls);
+    setTimeout(function(){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); }, delay);
+  }
+
+  function say(text){ msgEl.textContent = text; }
+
+  function refreshExpr(){
+    if (!S.target) exprEl.textContent = 'Hazır mısın?';
+    else exprEl.textContent = 'Yuvarlanınca ' + S.target + ' olan kutulara dokun  ' + S.got + '/' + NEED;
+  }
+
+  function updateHud(){
+    scoreEl.textContent = S.score;
+    levelEl.textContent = S.level;
+    bestEl.textContent = S.best;
+    targetEl.textContent = S.target || '–';
+  }
+
+  function updateTime(){
+    timeEl.textContent = Math.max(0, S.left);
+    timeFill.style.width = Math.max(0, S.left / S.dur * 100) + '%';
+    timeFill.classList.toggle('low', S.left <= 10);
+  }
+
+  function hasMatch(){
+    return tiles.some(function(t){ return roundTo(t.val, S.base) === S.target; });
+  }
+
+  function matchValue(){
+    var rg = range(), half = S.base / 2;
+    var a = Math.max(rg[0], S.target - half), b = Math.min(rg[1], S.target + half - 1);
+    return a <= b ? rand(a, b) : rand(rg[0], rg[1]);
+  }
+
+  function distractor(){
+    var rg = range(), half = S.base / 2, T = S.target, opts = [];
+    [[T + half, T + half + S.base - 1], [T - half - S.base, T - half - 1]].forEach(function(x){
+      var a = Math.max(rg[0], x[0]), b = Math.min(rg[1], x[1]);
+      if (a <= b) opts.push([a, b]);
+    });
+    if (!opts.length) return rand(rg[0], rg[1]);
+    var o = pick(opts);
+    return rand(o[0], o[1]);
+  }
+
+  function spawnValue(){
+    if (!hasMatch()) return matchValue();
+    var r = Math.random();
+    if (r < 0.5) return matchValue();
+    if (r < 0.8) return distractor();
+    var rg = range();
+    return rand(rg[0], rg[1]);
+  }
+
+  function pickBase(){
+    return S.mode === 'on' ? 10 : S.mode === 'yuz' ? 100 : pick([10, 100]);
+  }
+
+  function newTarget(){
+    S.base = pickBase();
+    S.got = 0;
+    var rg = range();
+    if (!tiles.length) ensureTile(rand(rg[0], rg[1]));
+    var tg = null;
+    for (var i = 0; i < 40 && tg === null && tiles.length; i++){
+      var r = roundTo(pick(tiles).val, S.base);
+      if (r === S.target && i < 20) continue;
+      tg = r;
+    }
+    if (tg === null){
+      var v = rand(rg[0], rg[1]);
+      ensureTile(v);
+      tg = roundTo(v, S.base);
+    }
+    S.target = tg;
+    tLabel.textContent = S.base === 10 ? 'Onluğa yuvarla' : 'Yüzlüğe yuvarla';
+    targetEl.classList.remove('bump');
+    void targetEl.offsetWidth;
+    targetEl.classList.add('bump');
+    refreshExpr();
+    updateHud();
+  }
+
+  function onTile(t){
+    if (!S.running || S.paused) return;
+    var v = t.val, r = roundTo(v, S.base);
+    if (r === S.target){
+      S.streak++;
+      var pts = 100 + (S.level - 1) * 20 + Math.min(S.streak - 1, 5) * 10;
+      S.score += pts;
+      S.hits++;
+      S.got++;
+      S.level = 1 + Math.floor(S.hits / 6);
+      if (S.score > S.best){
+        S.best = S.score;
+        try { localStorage.setItem('yuvarlamaYagmuru.best.' + S.mode + '.' + S.dur, String(S.best)); } catch (e) {}
+      }
+      say(v + ' → ' + r + '  +' + pts + (S.streak > 1 ? '  (' + S.streak + ' seri)' : ''));
+      removeTile(t, 'pop', 360);
+      if (S.got >= NEED || !hasMatch()){
+        newTarget();
+      } else {
+        refreshExpr();
+        updateHud();
+      }
+    } else {
+      S.streak = 0;
+      S.score = Math.max(0, S.score - 10);
+      var m = mistakeInfo(v);
+      S.mistakes.push(m);
+      say(v + ' → ' + r + '. Hedef ' + S.target + ' değil  −10');
+      t.el.classList.remove('shake');
+      void t.el.offsetWidth;
+      t.el.classList.add('shake');
+      updateHud();
+      if (S.stop) showNote(m);
+    }
+  }
+
+  function mistakeInfo(v){
+    var b = S.base, s = String(v), idx = b === 10 ? s.length - 1 : s.length - 2;
+    var d = parseInt(s.charAt(idx), 10);
+    return {v: v, base: b, target: S.target, r: roundTo(v, b), d: d, idx: idx, up: d >= 5, n: 1};
+  }
+
+  function numNode(m, mini){
+    var el = document.createElement('div');
+    el.className = 'bignum' + (mini ? ' mini' : '');
+    var s = String(m.v);
+    for (var i = 0; i < s.length; i++){
+      var sp = document.createElement('span');
+      sp.textContent = s.charAt(i);
+      if (i === m.idx) sp.className = 'hl';
+      el.appendChild(sp);
+    }
+    return el;
+  }
+
+  function showNote(m){
+    clearTimeout(timer);
+    stopClock();
+    S.paused = true;
+    pauseBtn.textContent = 'Devam';
+    showOverlay('Dikkat!', '', 'Anladım, devam et', function(){ setPaused(false); }, false);
+    var what = m.base === 10 ? 'onluğa' : 'yüzlüğe';
+    var where = m.base === 10 ? 'birler' : 'onlar';
+    noteEl.innerHTML = '';
+    noteEl.appendChild(numNode(m, false));
+    [ m.v + ' sayısını ' + what + ' yuvarlıyoruz.',
+      'Bakılacak basamak ' + where + ' basamağı: ' + m.d + '.',
+      m.up ? m.d + ", 5 veya 5'ten büyük. Yukarı yuvarlanır." : m.d + ", 5'ten küçük. Aşağı yuvarlanır.",
+      m.v + ' → ' + m.r + '. Hedef ' + m.target + ' idi.'
+    ].forEach(function(line){
+      var p = document.createElement('p');
+      p.textContent = line;
+      noteEl.appendChild(p);
+    });
+    noteEl.hidden = false;
+  }
+
+  function showMistakes(){
+    mlistEl.innerHTML = '';
+    if (!S.mistakes.length){
+      if (S.hits > 0){
+        var ok = document.createElement('div');
+        ok.className = 'mok';
+        ok.textContent = 'Hiç yanlış yapmadın!';
+        mlistEl.appendChild(ok);
+        mlistEl.hidden = false;
+      }
+      return;
+    }
+    var seen = {}, rows = [];
+    S.mistakes.forEach(function(m){
+      var k = m.v + '/' + m.base;
+      if (seen[k]) seen[k].n++;
+      else { seen[k] = m; rows.push(m); }
+    });
+    var head = document.createElement('div');
+    head.className = 'mhead';
+    head.textContent = 'Yanlışların (' + S.mistakes.length + ')';
+    mlistEl.appendChild(head);
+    rows.slice(0, 6).forEach(function(m){
+      var row = document.createElement('div');
+      row.className = 'mrow';
+      row.appendChild(numNode(m, true));
+      var txt = document.createElement('div');
+      txt.className = 'txt';
+      txt.textContent = '→ ' + m.r + ' (' + (m.base === 10 ? 'birler' : 'onlar') + ' basamağı ' + m.d + ', ' + (m.up ? 'yukarı' : 'aşağı') + '). Hedef ' + m.target + (m.n > 1 ? '. ' + m.n + ' kez' : '');
+      row.appendChild(txt);
+      mlistEl.appendChild(row);
+    });
+    if (rows.length > 6){
+      var more = document.createElement('div');
+      more.className = 'mhead';
+      more.textContent = '+ ' + (rows.length - 6) + ' yanlış daha';
+      mlistEl.appendChild(more);
+    }
+    mlistEl.hidden = false;
+  }
+
+  function spawn(){
+    var free = [];
+    for (var c = 0; c < COLS; c++){ if (!grid[c][0]) free.push(c); }
+    if (!free.length) return;
+    makeTile(spawnValue(), pick(free), 0);
+  }
+
+  function moveDown(){
+    for (var c = 0; c < COLS; c++){
+      for (var r = ROWS - 2; r >= 0; r--){
+        var t = grid[c][r];
+        if (t && !grid[c][r + 1]){
+          grid[c][r] = null; grid[c][r + 1] = t; t.row = r + 1; place(t);
+        }
+      }
+    }
+  }
+
+  function stuckOnTop(){
+    for (var c = 0; c < COLS; c++){
+      var top = 0;
+      while (top < ROWS && !grid[c][top]) top++;
+      if (top > 1) continue;
+      var solid = true;
+      for (var r = top; r < ROWS; r++){
+        if (!grid[c][r]){ solid = false; break; }
+      }
+      if (solid) return true;
+    }
+    return false;
+  }
+
+  function schedule(){
+    clearTimeout(timer);
+    boardEl.style.setProperty('--tick', tickMs() + 'ms');
+    timer = setTimeout(tick, tickMs());
+  }
+
+  function tick(){
+    if (!S.running || S.paused) return;
+    moveDown();
+    S.t++;
+    if (S.t % spawnEvery() === 0) spawn();
+    if (S.running && stuckOnTop()){ gameOver(false); return; }
+    if (S.running) schedule();
+  }
+
+  function stopClock(){ clearInterval(clk); clk = null; }
+
+  function startClock(){
+    stopClock();
+    clk = setInterval(function(){
+      S.left--;
+      updateTime();
+      if (S.left <= 0) gameOver(true);
+    }, 1000);
+  }
+
+  function buildChips(){
+    chipsEl.innerHTML = '';
+    [['on', 'Onluğa'], ['yuz', 'Yüzlüğe'], ['kar', 'Karışık']].forEach(function(m){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = m[1];
+      b.setAttribute('aria-pressed', S.mode === m[0] ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        S.mode = m[0];
+        loadBest(); updateHud();
+        chipsEl.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function buildDurChips(){
+    durChipsEl.innerHTML = '';
+    [60, 90, 120].forEach(function(n){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = n + ' sn';
+      b.setAttribute('aria-pressed', S.dur === n ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        S.dur = n; S.left = n;
+        loadBest(); updateHud(); updateTime();
+        durChipsEl.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      durChipsEl.appendChild(b);
+    });
+  }
+
+  function buildStopChips(){
+    stopChipsEl.innerHTML = '';
+    [[true, 'Açık'], [false, 'Kapalı']].forEach(function(o){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = o[1];
+      b.setAttribute('aria-pressed', S.stop === o[0] ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        S.stop = o[0];
+        stopChipsEl.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      stopChipsEl.appendChild(b);
+    });
+  }
+
+  function showOverlay(title, text, btnText, handler, withOpts){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovText.hidden = !text;
+    noteEl.hidden = true;
+    mlistEl.hidden = true;
+    ovBtn.textContent = btnText;
+    ovBtn.onclick = handler;
+    optsEl.hidden = !withOpts;
+    if (withOpts){ buildChips(); buildDurChips(); buildStopChips(); }
+    overlay.hidden = false;
+  }
+
+  function showMenu(){
+    stopClock();
+    S.left = S.dur;
+    loadBest(); updateHud(); updateTime();
+    S.running = false;
+    S.paused = false;
+    clearTimeout(timer);
+    pauseBtn.textContent = 'Duraklat';
+    showOverlay('Yuvarlama Yağmuru',
+      'Yuvarlanınca hedefe eşit olan kutulara dokun. Basamak 5 veya büyükse yukarı, 4 veya küçükse aşağı yuvarla.',
+      'Başla', start, true);
+  }
+
+  function gameOver(timeUp){
+    stopClock();
+    S.running = false;
+    clearTimeout(timer);
+    var record = S.score > 0 && S.score >= S.best;
+    showOverlay(timeUp === true ? 'Süre doldu' : 'Kutular doldu',
+      'Skor: ' + S.score + (record ? '. Yeni rekor!' : '. Rekor (' + S.dur + ' sn): ' + S.best + '.'),
+      'Tekrar oyna', start, false);
+    showMistakes();
+    pauseBtn.textContent = 'Duraklat';
+  }
+
+  function setPaused(p){
+    if (!S.running) return;
+    S.paused = p;
+    pauseBtn.textContent = p ? 'Devam' : 'Duraklat';
+    if (p){
+      clearTimeout(timer);
+      stopClock();
+      showOverlay('Duraklatıldı', 'Hazır olduğunda devam et.', 'Devam', function(){ setPaused(false); }, false);
+    } else {
+      overlay.hidden = true;
+      schedule();
+      startClock();
+    }
+  }
+
+  function start(){
+    clearTimeout(timer);
+    tiles.forEach(function(t){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); });
+    tiles = []; resetGrid();
+    S.score = 0; S.level = 1; S.hits = 0; S.got = 0; S.streak = 0; S.t = 0; S.target = 0; S.mistakes = [];
+    S.paused = false; S.running = true; S.left = S.dur; loadBest();
+    var rg = range(), tries = 0, placed = 0;
+    while (placed < 6 && tries < 120){
+      tries++;
+      var c = rand(0, COLS - 1), r = rand(0, 3);
+      if (grid[c][r]) continue;
+      makeTile(rand(rg[0], rg[1]), c, r);
+      placed++;
+    }
+    overlay.hidden = true;
+    pauseBtn.textContent = 'Duraklat';
+    say(modeName());
+    newTarget();
+    schedule();
+    updateTime();
+    startClock();
+  }
+
+  boardEl.addEventListener('pointerdown', function(e){
+    var el = e.target.closest ? e.target.closest('.tile') : null;
+    if (!el) return;
+    var id = parseInt(el.dataset.id, 10);
+    var t = tiles.find(function(x){ return x.id === id; });
+    if (t) onTile(t);
+  });
+
+  pauseBtn.addEventListener('click', function(){
+    if (S.running) setPaused(!S.paused);
+  });
+  menuBtn.addEventListener('click', showMenu);
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden && S.running && !S.paused) setPaused(true);
+  });
+  window.addEventListener('resize', layout);
+
+  resetGrid();
+  layout();
+  updateHud();
+  showMenu();
+})();
+</script>
+</body>
+</html>

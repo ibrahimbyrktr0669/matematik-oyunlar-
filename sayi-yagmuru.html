@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sayı Yağmuru</title>
+<style>
+:root{
+  /* Düzen: dar tek sütun. Üstte skor, ortada tahta gibi oyun alanı, altta işlem tuşları. */
+  --bg:#141d1b; --board:#1d2d29; --frame:#8c6b45; --chalk:#f2efe4; --dim:#9db1a8;
+  --yellow:#f4d35e; --blue:#86c9f0; --pink:#f29bb4; --orange:#f5a65b; --violet:#c3a6f0;
+  --ink:#18221f; --btn:#263a35; --line:#3a5249; --grid:rgba(242,239,228,.06);
+  --danger-tint:rgba(240,110,100,.12); --scrim:rgba(20,29,27,.9); --shadow:rgba(0,0,0,.35);
+  --display:'Chalkboard SE','Segoe Print','Comic Sans MS','Marker Felt','Trebuchet MS',system-ui,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--chalk); font-family:var(--body); font-size:15px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:14px;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+}
+.app{max-width:440px; margin:0 auto; display:grid; gap:10px}
+header{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap}
+h1{margin:0; font:400 32px/1 var(--display); letter-spacing:.01em; text-wrap:balance}
+.hud{display:flex; gap:16px}
+.stat{display:grid; gap:2px; text-align:right}
+.stat span{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim)}
+.stat b{font:400 24px/1 var(--display); font-variant-numeric:tabular-nums}
+.target{display:flex; align-items:center; justify-content:center; gap:14px; min-width:0}
+.target small{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
+.target output{
+  font:400 58px/1 var(--display); color:var(--yellow); min-width:2ch; text-align:center;
+  border-bottom:3px dashed var(--line); padding:0 10px 4px; font-variant-numeric:tabular-nums;
+}
+.target output.bump{animation:bump .45s ease-out}
+.board{
+  position:relative; margin:0 auto; overflow:hidden; touch-action:manipulation;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    var(--board);
+  border:4px solid var(--frame); border-radius:8px; box-shadow:0 4px 0 var(--shadow);
+}
+.board::before{content:""; position:absolute; left:0; right:0; top:0; height:var(--cell); background:var(--danger-tint); pointer-events:none}
+.tile{position:absolute; left:0; top:0; width:var(--cell); height:var(--cell); transition:transform var(--tick,.7s) linear; cursor:pointer}
+.face{
+  position:absolute; inset:3px; display:grid; place-items:center; border-radius:10px;
+  font-family:var(--display); font-size:calc(var(--cell) * .46); line-height:1; color:var(--ink);
+  background:var(--yellow); box-shadow:0 3px 0 var(--shadow); font-variant-numeric:tabular-nums;
+  transition:transform .12s, opacity .18s, outline-color .12s;
+  outline:3px solid transparent;
+}
+.face.small{font-size:calc(var(--cell) * .34)}
+.c1 .face{background:var(--yellow)} .c2 .face{background:var(--blue)} .c3 .face{background:var(--pink)}
+.c4 .face{background:var(--orange)} .cn .face{background:var(--violet)}
+.tile.sel .face{outline-color:var(--chalk); transform:scale(1.08)}
+.tile.gone{pointer-events:none} .tile.gone .face{opacity:0; transform:scale(.6)}
+.tile.pop{pointer-events:none} .tile.pop .face{animation:pop .35s ease-out forwards}
+.tile.shake .face{animation:shake .3s}
+.tile.made .face{animation:made .25s ease-out}
+@keyframes pop{0%{transform:scale(1);opacity:1}40%{transform:scale(1.35);opacity:1}100%{transform:scale(1.7);opacity:0}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes made{0%{transform:scale(.7)}100%{transform:scale(1)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.overlay{position:absolute; inset:0; z-index:5; display:grid; place-content:center; justify-items:center; gap:12px; padding:20px; text-align:center; background:var(--scrim)}
+.overlay h2{margin:0; font:400 34px/1.1 var(--display); text-wrap:balance}
+.overlay p{margin:0; max-width:32ch; line-height:1.5; color:var(--dim)}
+.status{display:grid; gap:2px; text-align:center; min-height:44px}
+.expr{font:400 24px/1.2 var(--display); font-variant-numeric:tabular-nums}
+.msg{font-size:13px; color:var(--dim)}
+.ops{display:grid; grid-template-columns:repeat(4,1fr); gap:10px}
+button{font:inherit; color:inherit; cursor:pointer}
+button:focus-visible{outline:2px solid var(--yellow); outline-offset:2px}
+.op{height:54px; border-radius:12px; border:2px solid var(--line); background:var(--btn); font:400 32px/1 var(--display); box-shadow:0 3px 0 var(--shadow)}
+.op:active{transform:translateY(2px); box-shadow:0 1px 0 var(--shadow)}
+.op.on{background:var(--yellow); color:var(--ink); border-color:var(--yellow)}
+.row{display:flex; gap:10px}
+.small-btn{flex:1; height:38px; border-radius:10px; border:2px solid var(--line); background:transparent; font-size:14px; font-weight:700}
+.primary{padding:10px 26px; border-radius:12px; border:0; background:var(--yellow); color:var(--ink); font:400 24px/1 var(--display); box-shadow:0 3px 0 var(--shadow)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}.backlink{display:block;width:fit-content;margin:0 auto;padding:18px 8px 8px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;opacity:.78}</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Sayı Yağmuru</h1>
+    <div class="hud" aria-live="polite">
+      <div class="stat"><span>Skor</span><b id="score">0</b></div>
+      <div class="stat"><span>Seviye</span><b id="level">1</b></div>
+      <div class="stat"><span>Rekor</span><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="target"><small>Hedef</small><output id="target">–</output></div>
+
+  <div class="board" id="board">
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Sayı Yağmuru</h2>
+      <p id="ovText">Düşen kutulardan hedef sayıyı elde et. Bir kutuya, sonra bir işleme, sonra ikinci kutuya dokun. Sonuç yeni bir kutu olur; hedefe eşitse patlar. Kutular üst sıraya ulaşırsa oyun biter.</p>
+      <button class="primary" id="ovBtn" type="button">Başla</button>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="expr" id="expr">Bir kutuya dokun</div>
+    <div class="msg" id="msg" aria-live="polite">&nbsp;</div>
+  </div>
+
+  <div class="ops" role="group" aria-label="İşlemler">
+    <button class="op" type="button" data-op="+" aria-label="Topla">+</button>
+    <button class="op" type="button" data-op="-" aria-label="Çıkar">−</button>
+    <button class="op" type="button" data-op="*" aria-label="Çarp">×</button>
+    <button class="op" type="button" data-op="/" aria-label="Böl">÷</button>
+  </div>
+
+  <div class="row">
+    <button class="small-btn" id="pauseBtn" type="button">Duraklat</button>
+    <button class="small-btn" id="newTargetBtn" type="button">Yeni hedef (−50)</button>
+  </div>
+</main>
+<a class="backlink" href="./">← Tüm oyunlar</a>
+
+<script>
+(function(){
+  var COLS = 5, ROWS = 10;
+  var SYM = {'+':'+', '-':'−', '*':'×', '/':'÷'};
+  var OPS = ['+','-','*','/'];
+  var $ = function(id){ return document.getElementById(id); };
+  var boardEl = $('board'), scoreEl = $('score'), levelEl = $('level'), bestEl = $('best');
+  var targetEl = $('target'), exprEl = $('expr'), msgEl = $('msg');
+  var overlay = $('overlay'), ovTitle = $('ovTitle'), ovText = $('ovText'), ovBtn = $('ovBtn');
+  var pauseBtn = $('pauseBtn'), newTargetBtn = $('newTargetBtn');
+
+  var cell = 60, tiles = [], grid = [], nextId = 1, sel = null, op = null, timer = null;
+  var S = {score:0, level:1, hits:0, target:0, running:false, paused:false, t:0, best:0};
+  try { S.best = parseInt(localStorage.getItem('sayiYagmuru.best'), 10) || 0; } catch (e) {}
+
+  function rand(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function fmt(v){ return v < 0 ? '−' + Math.abs(v) : String(v); }
+  function tickMs(){ return Math.max(320, 720 - (S.level - 1) * 50); }
+  function spawnEvery(){ return S.level < 4 ? 3 : 2; }
+  function maxV(){ return Math.min(25, 8 + S.level); }
+
+  function apply(o, a, b){
+    if (o === '+') return a + b;
+    if (o === '-') return a - b;
+    if (o === '*') return a * b;
+    if (o === '/') return (b !== 0 && a % b === 0) ? a / b : null;
+    return null;
+  }
+
+  function resetGrid(){
+    grid = [];
+    for (var c = 0; c < COLS; c++){ grid.push(new Array(ROWS).fill(null)); }
+  }
+
+  function layout(){
+    var availW = Math.min(window.innerWidth - 32, 440) - 8;
+    var availH = window.innerHeight - 340;
+    cell = Math.max(34, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+    boardEl.style.width = (cell * COLS + 8) + 'px';
+    boardEl.style.height = (cell * ROWS + 8) + 'px';
+    boardEl.style.setProperty('--cell', cell + 'px');
+    tiles.forEach(place);
+  }
+
+  function place(t){
+    t.el.style.transform = 'translate(' + (t.col * cell) + 'px,' + (t.row * cell) + 'px)';
+  }
+
+  function setFace(t){
+    var a = Math.abs(t.val), txt = fmt(t.val);
+    t.face.textContent = txt;
+    t.face.classList.toggle('small', txt.length >= 3);
+    t.el.classList.remove('c1','c2','c3','c4','cn');
+    t.el.classList.add(t.val < 0 ? 'cn' : a < 10 ? 'c1' : a < 20 ? 'c2' : a < 50 ? 'c3' : 'c4');
+  }
+
+  function makeTile(val, col, row){
+    var el = document.createElement('div');
+    el.className = 'tile';
+    var face = document.createElement('div');
+    face.className = 'face';
+    el.appendChild(face);
+    var t = {id: nextId++, val: val, col: col, row: row, steps: 0, el: el, face: face};
+    el.dataset.id = t.id;
+    tiles.push(t);
+    grid[col][row] = t;
+    setFace(t);
+    place(t);
+    boardEl.insertBefore(el, overlay);
+    return t;
+  }
+
+  function removeTile(t, cls, delay){
+    grid[t.col][t.row] = null;
+    var i = tiles.indexOf(t);
+    if (i >= 0) tiles.splice(i, 1);
+    t.el.classList.add(cls);
+    setTimeout(function(){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); }, delay);
+  }
+
+  function clearSel(){
+    if (sel) sel.el.classList.remove('sel');
+    sel = null; op = null;
+    refreshOps(); refreshExpr();
+  }
+
+  function refreshOps(){
+    document.querySelectorAll('.op').forEach(function(b){
+      b.classList.toggle('on', op === b.dataset.op);
+    });
+  }
+
+  function refreshExpr(){
+    if (!sel) exprEl.textContent = 'Bir kutuya dokun';
+    else if (!op) exprEl.textContent = fmt(sel.val) + '  → işlem seç';
+    else exprEl.textContent = fmt(sel.val) + ' ' + SYM[op] + '  → kutu seç';
+  }
+
+  function say(text){ msgEl.textContent = text; }
+
+  function updateHud(){
+    scoreEl.textContent = S.score;
+    levelEl.textContent = S.level;
+    bestEl.textContent = S.best;
+    targetEl.textContent = S.target || '–';
+  }
+
+  function newTarget(){
+    var vals = tiles.map(function(t){ return t.val; });
+    var tg = null;
+    for (var i = 0; i < 80 && tg === null && vals.length >= 2; i++){
+      var i1 = rand(0, vals.length - 1), i2 = rand(0, vals.length - 1);
+      if (i1 === i2) continue;
+      var r = apply(pick(OPS), vals[i1], vals[i2]);
+      if (r === null) continue;
+      if (S.level >= 3 && vals.length >= 3 && i % 2 === 0){
+        var i3 = rand(0, vals.length - 1);
+        if (i3 === i1 || i3 === i2) continue;
+        r = apply(pick(OPS), r, vals[i3]);
+        if (r === null) continue;
+      }
+      if (r < 2 || r > 99 || r === S.target) continue;
+      if (i < 40 && vals.indexOf(r) >= 0) continue;
+      tg = r;
+    }
+    if (tg === null) tg = rand(6, 40);
+    S.target = tg;
+    targetEl.classList.remove('bump');
+    void targetEl.offsetWidth;
+    targetEl.classList.add('bump');
+    updateHud();
+  }
+
+  function hit(t, pts, text){
+    removeTile(t, 'pop', 360);
+    if (sel === t) { sel = null; op = null; }
+    S.score += pts;
+    S.hits++;
+    S.level = 1 + Math.floor(S.hits / 4);
+    if (S.score > S.best){
+      S.best = S.score;
+      try { localStorage.setItem('sayiYagmuru.best', String(S.best)); } catch (e) {}
+    }
+    say(text + '  +' + pts);
+    clearSel();
+    newTarget();
+  }
+
+  function fail(t, text){
+    t.el.classList.remove('shake');
+    void t.el.offsetWidth;
+    t.el.classList.add('shake');
+    say(text);
+  }
+
+  function merge(a, b, o){
+    var r = apply(o, a.val, b.val);
+    if (r === null){ fail(b, 'Bölme tam çıkmadı'); op = null; refreshOps(); refreshExpr(); return; }
+    if (Math.abs(r) > 999){ fail(b, 'Sonuç çok büyük'); op = null; refreshOps(); refreshExpr(); return; }
+    var text = fmt(a.val) + ' ' + SYM[o] + ' ' + fmt(b.val) + ' = ' + fmt(r);
+    var steps = a.steps + b.steps + 1;
+    removeTile(a, 'gone', 220);
+    b.val = r;
+    b.steps = steps;
+    setFace(b);
+    b.el.classList.remove('made');
+    void b.el.offsetWidth;
+    b.el.classList.add('made');
+    clearSel();
+    if (r === S.target){
+      hit(b, 100 + (S.level - 1) * 20 + (steps - 1) * 30, text);
+    } else {
+      say(text);
+    }
+  }
+
+  function onTile(t){
+    if (!S.running || S.paused) return;
+    if (!sel && t.val === S.target){ hit(t, 50, 'Tek kutu hedefe eşit'); return; }
+    if (!sel){ sel = t; t.el.classList.add('sel'); refreshExpr(); return; }
+    if (sel === t){ clearSel(); return; }
+    if (!op){
+      sel.el.classList.remove('sel');
+      sel = t; t.el.classList.add('sel'); refreshExpr();
+      return;
+    }
+    merge(sel, t, op);
+  }
+
+  function spawnValue(){
+    var mv = maxV();
+    if (tiles.length > 0 && Math.random() < 0.35){
+      var x = pick(tiles).val, T = S.target, cand = [];
+      [T - x, x - T, T + x].forEach(function(y){ if (y >= 1 && y <= mv) cand.push(y); });
+      if (x !== 0 && T % x === 0 && T / x >= 1 && T / x <= mv) cand.push(T / x);
+      if (cand.length) return pick(cand);
+    }
+    return rand(1, mv);
+  }
+
+  function spawn(){
+    var free = [];
+    for (var c = 0; c < COLS; c++){ if (!grid[c][0]) free.push(c); }
+    if (!free.length){ gameOver(); return; }
+    makeTile(spawnValue(), pick(free), 0);
+  }
+
+  function moveDown(){
+    for (var c = 0; c < COLS; c++){
+      for (var r = ROWS - 2; r >= 0; r--){
+        var t = grid[c][r];
+        if (t && !grid[c][r + 1]){
+          grid[c][r] = null; grid[c][r + 1] = t; t.row = r + 1; place(t);
+        }
+      }
+    }
+  }
+
+  function stuckOnTop(){
+    for (var c = 0; c < COLS; c++){
+      if (grid[c][0] && grid[c][1]) return true;
+    }
+    return false;
+  }
+
+  function schedule(){
+    clearTimeout(timer);
+    boardEl.style.setProperty('--tick', tickMs() + 'ms');
+    timer = setTimeout(tick, tickMs());
+  }
+
+  function tick(){
+    if (!S.running || S.paused) return;
+    moveDown();
+    S.t++;
+    if (S.t % spawnEvery() === 0) spawn();
+    if (S.running && stuckOnTop()){ gameOver(); return; }
+    if (S.running) schedule();
+  }
+
+  function showOverlay(title, text, btnText, handler){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovBtn.textContent = btnText;
+    ovBtn.onclick = handler;
+    overlay.hidden = false;
+  }
+
+  function gameOver(){
+    S.running = false;
+    clearTimeout(timer);
+    var record = S.score > 0 && S.score >= S.best;
+    showOverlay('Oyun bitti',
+      'Skor: ' + S.score + (record ? '. Yeni rekor!' : '. Rekor: ' + S.best + '.'),
+      'Tekrar oyna', start);
+    pauseBtn.textContent = 'Duraklat';
+  }
+
+  function setPaused(p){
+    if (!S.running) return;
+    S.paused = p;
+    pauseBtn.textContent = p ? 'Devam' : 'Duraklat';
+    if (p){
+      clearTimeout(timer);
+      showOverlay('Duraklatıldı', 'Hazır olduğunda devam et.', 'Devam', function(){ setPaused(false); });
+    } else {
+      overlay.hidden = true;
+      schedule();
+    }
+  }
+
+  function start(){
+    clearTimeout(timer);
+    tiles.forEach(function(t){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); });
+    tiles = []; resetGrid(); sel = null; op = null;
+    S.score = 0; S.level = 1; S.hits = 0; S.t = 0; S.target = 0; S.paused = false; S.running = true;
+    var tries = 0, placed = 0;
+    while (placed < 5 && tries < 100){
+      tries++;
+      var c = rand(0, COLS - 1), r = rand(0, 3);
+      if (grid[c][r]) continue;
+      makeTile(rand(1, maxV()), c, r);
+      placed++;
+    }
+    overlay.hidden = true;
+    pauseBtn.textContent = 'Duraklat';
+    say(' ');
+    refreshOps(); refreshExpr();
+    newTarget();
+    schedule();
+  }
+
+  boardEl.addEventListener('pointerdown', function(e){
+    var el = e.target.closest ? e.target.closest('.tile') : null;
+    if (!el) return;
+    var id = parseInt(el.dataset.id, 10);
+    var t = tiles.find(function(x){ return x.id === id; });
+    if (t) onTile(t);
+  });
+
+  document.querySelectorAll('.op').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (!S.running || S.paused) return;
+      if (!sel){ say('Önce bir kutuya dokun'); return; }
+      op = (op === b.dataset.op) ? null : b.dataset.op;
+      refreshOps(); refreshExpr();
+    });
+  });
+
+  pauseBtn.addEventListener('click', function(){
+    if (S.running) setPaused(!S.paused);
+  });
+
+  newTargetBtn.addEventListener('click', function(){
+    if (!S.running || S.paused) return;
+    S.score = Math.max(0, S.score - 50);
+    say('Hedef değişti  −50');
+    newTarget();
+  });
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden && S.running && !S.paused) setPaused(true);
+  });
+  window.addEventListener('resize', layout);
+
+  resetGrid();
+  layout();
+  updateHud();
+  showOverlay('Sayı Yağmuru',
+    'Düşen kutulardan hedef sayıyı elde et. Bir kutuya, sonra bir işleme, sonra ikinci kutuya dokun. Sonuç yeni bir kutu olur; hedefe eşitse patlar. Kutular üst sıraya ulaşırsa oyun biter.',
+    'Başla', start);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Çarpım Yağmuru</title>
+<style>
+:root{
+  /* Düzen: dar tek sütun. Üstte skor, ortada tahta gibi oyun alanı, altta duraklat ve menü. */
+  --bg:#141d1b; --board:#1d2d29; --frame:#8c6b45; --chalk:#f2efe4; --dim:#9db1a8;
+  --yellow:#f4d35e; --blue:#86c9f0; --pink:#f29bb4; --orange:#f5a65b;
+  --ink:#18221f; --warn:#f06e64; --btn:#263a35; --line:#3a5249; --grid:rgba(242,239,228,.06);
+  --danger-tint:rgba(240,110,100,.12); --scrim:rgba(20,29,27,.92); --shadow:rgba(0,0,0,.35);
+  --display:'Chalkboard SE','Segoe Print','Comic Sans MS','Marker Felt','Trebuchet MS',system-ui,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--chalk); font-family:var(--body); font-size:15px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:14px;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+}
+.app{max-width:440px; margin:0 auto; display:grid; gap:10px}
+header{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap}
+h1{margin:0; font:400 32px/1 var(--display); letter-spacing:.01em; text-wrap:balance}
+.hud{display:flex; gap:12px}
+.timebar{height:8px; border-radius:4px; background:var(--btn); overflow:hidden}
+.timebar i{display:block; height:100%; width:100%; background:var(--blue); transition:width 1s linear, background .3s}
+.timebar i.low{background:var(--warn)}
+.stat{display:grid; gap:2px; text-align:right}
+.stat span{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim)}
+.stat b{font:400 24px/1 var(--display); font-variant-numeric:tabular-nums}
+.target{display:flex; align-items:center; justify-content:center; gap:14px; min-width:0}
+.target small{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
+.target output{
+  font:400 58px/1 var(--display); color:var(--yellow); min-width:2ch; text-align:center;
+  border-bottom:3px dashed var(--line); padding:0 10px 4px; font-variant-numeric:tabular-nums;
+}
+.target output.bump{animation:bump .45s ease-out}
+.board{
+  position:relative; margin:0 auto; overflow:hidden; touch-action:manipulation;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/var(--cell) var(--cell),
+    var(--board);
+  border:4px solid var(--frame); border-radius:8px; box-shadow:0 4px 0 var(--shadow);
+}
+.board::before{content:""; position:absolute; left:0; right:0; top:0; height:var(--cell); background:var(--danger-tint); pointer-events:none}
+.tile{position:absolute; left:0; top:0; width:var(--cell); height:var(--cell); transition:transform var(--tick,.7s) linear; cursor:pointer}
+.face{
+  position:absolute; inset:3px; display:grid; place-items:center; border-radius:10px;
+  font-family:var(--display); font-size:calc(var(--cell) * .5); line-height:1; color:var(--ink);
+  background:var(--yellow); box-shadow:0 3px 0 var(--shadow); font-variant-numeric:tabular-nums;
+  transition:transform .12s, opacity .18s, outline-color .12s;
+  outline:3px solid transparent;
+}
+.c1 .face{background:var(--yellow)} .c2 .face{background:var(--blue)} .c3 .face{background:var(--pink)} .c4 .face{background:var(--orange)}
+.tile.sel .face{outline-color:var(--chalk); transform:scale(1.08)}
+.tile.pop{pointer-events:none} .tile.pop .face{animation:pop .35s ease-out forwards}
+.tile.shake .face{animation:shake .3s}
+@keyframes pop{0%{transform:scale(1);opacity:1}40%{transform:scale(1.35);opacity:1}100%{transform:scale(1.7);opacity:0}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.tile.appear .face{animation:appear .35s ease-out}
+@keyframes appear{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.overlay{position:absolute; inset:0; z-index:5; display:grid; align-content:center; justify-items:center; gap:8px; padding:12px; overflow:auto; text-align:center; background:var(--scrim)}
+.overlay h2{margin:0; font:400 34px/1.1 var(--display); text-wrap:balance}
+.overlay p{margin:0; max-width:32ch; line-height:1.45; color:var(--dim)}
+.opts{display:grid; gap:6px; justify-items:center}
+.lbl{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim)}
+.chips{display:flex; flex-wrap:wrap; justify-content:center; gap:6px; max-width:340px}
+.chip{min-width:40px; height:34px; padding:0 10px; border-radius:10px; border:2px solid var(--line); background:var(--btn); font:400 20px/1 var(--display)}
+.chip[aria-pressed="true"]{background:var(--yellow); color:var(--ink); border-color:var(--yellow)}
+.status{display:grid; gap:2px; text-align:center; min-height:48px}
+.expr{font:400 26px/1.2 var(--display); font-variant-numeric:tabular-nums}
+.msg{font-size:13px; color:var(--dim)}
+button{font:inherit; color:inherit; cursor:pointer}
+button:focus-visible{outline:2px solid var(--yellow); outline-offset:2px}
+.row{display:flex; gap:10px}
+.small-btn{flex:1; height:40px; border-radius:10px; border:2px solid var(--line); background:transparent; font-size:14px; font-weight:700}
+.primary{padding:10px 26px; border-radius:12px; border:0; background:var(--yellow); color:var(--ink); font:400 24px/1 var(--display); box-shadow:0 3px 0 var(--shadow)}
+@media (min-width:700px){
+  .app{max-width:720px; gap:14px}
+  h1{font-size:46px}
+  .hud{gap:22px}
+  .stat span{font-size:13px}
+  .stat b{font-size:34px}
+  .timebar{height:12px; border-radius:6px}
+  .target small{font-size:15px}
+  .target output{font-size:92px; border-bottom-width:4px}
+  .expr{font-size:40px}
+  .msg{font-size:18px}
+  .status{min-height:72px}
+  .small-btn{height:58px; font-size:19px; border-radius:14px}
+  .overlay{gap:12px}
+  .overlay h2{font-size:clamp(30px, calc(var(--cell) * .55), 52px)}
+  .overlay p{font-size:clamp(15px, calc(var(--cell) * .24), 21px); max-width:36ch}
+  .opts{gap:10px}
+  .lbl{font-size:13px}
+  .chips{gap:10px; max-width:520px}
+  .chip{min-width:clamp(42px, calc(var(--cell) * .68), 62px); height:clamp(36px, calc(var(--cell) * .58), 52px); font-size:clamp(20px, calc(var(--cell) * .3), 28px); border-radius:12px}
+  .primary{font-size:clamp(24px, calc(var(--cell) * .4), 34px); padding:12px 36px}
+}
+@media (min-width:900px) and (orientation:landscape){
+  .app{
+    max-width:1100px; column-gap:28px; align-items:start;
+    grid-template-columns:minmax(300px, 1fr) auto;
+    grid-template-rows:auto auto auto auto auto 1fr;
+    grid-template-areas:"head board" "bar board" "target board" "status board" "btns board" "fill board";
+  }
+  header{grid-area:head}
+  .timebar{grid-area:bar}
+  .target{grid-area:target; justify-content:flex-start}
+  .board{grid-area:board; margin:0}
+  .status{grid-area:status; text-align:left}
+  .row{grid-area:btns}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}.backlink{display:block;width:fit-content;margin:0 auto;padding:18px 8px 8px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;opacity:.78}</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Çarpım Yağmuru</h1>
+    <div class="hud" aria-live="polite">
+      <div class="stat"><span>Süre</span><b id="time">60</b></div>
+      <div class="stat"><span>Skor</span><b id="score">0</b></div>
+      <div class="stat"><span>Seviye</span><b id="level">1</b></div>
+      <div class="stat"><span>Rekor</span><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="timebar" aria-hidden="true"><i id="timeFill"></i></div>
+
+  <div class="target"><small>Hedef</small><output id="target">–</output></div>
+
+  <div class="board" id="board">
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Çarpım Yağmuru</h2>
+      <p id="ovText">Süre dolmadan en çok puanı topla. Çarpımı hedefe eşit iki kutuya dokun.</p>
+      <div class="opts" id="opts">
+        <small class="lbl">Tablo</small>
+        <div class="chips" id="chips" role="group" aria-label="Hangi tablo"></div>
+        <small class="lbl">Süre</small>
+        <div class="chips" id="durChips" role="group" aria-label="Süre"></div>
+      </div>
+      <button class="primary" id="ovBtn" type="button">Başla</button>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="expr" id="expr">Hedefi veren iki kutuyu bul</div>
+    <div class="msg" id="msg" aria-live="polite">&nbsp;</div>
+  </div>
+
+  <div class="row">
+    <button class="small-btn" id="pauseBtn" type="button">Duraklat</button>
+    <button class="small-btn" id="menuBtn" type="button">Tablo seç</button>
+  </div>
+</main>
+<a class="backlink" href="./">← Tüm oyunlar</a>
+
+<script>
+(function(){
+  var COLS = 5, ROWS = 10;
+  var $ = function(id){ return document.getElementById(id); };
+  var boardEl = $('board'), scoreEl = $('score'), levelEl = $('level'), bestEl = $('best');
+  var targetEl = $('target'), exprEl = $('expr'), msgEl = $('msg');
+  var overlay = $('overlay'), ovTitle = $('ovTitle'), ovText = $('ovText'), ovBtn = $('ovBtn');
+  var chipsEl = $('chips'), durChipsEl = $('durChips'), optsEl = $('opts');
+  var pauseBtn = $('pauseBtn'), menuBtn = $('menuBtn'), timeEl = $('time'), timeFill = $('timeFill');
+
+  var cell = 60, tiles = [], grid = [], nextId = 1, sel = null, timer = null, clk = null;
+  var S = {score:0, level:1, hits:0, streak:0, target:0, table:0, running:false, paused:false, t:0, best:0, dur:60, left:60};
+  function loadBest(){
+    try { S.best = parseInt(localStorage.getItem('carpimYagmuru.best.' + S.dur), 10) || 0; } catch (e) { S.best = 0; }
+  }
+  loadBest();
+
+  function rand(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function tickMs(){ return Math.max(320, 720 - (S.level - 1) * 45); }
+  function spawnEvery(){ return S.level < 4 ? 3 : 2; }
+  function tableName(){ return S.table ? S.table + ' tablosu' : 'Karışık tablo'; }
+
+  function resetGrid(){
+    grid = [];
+    for (var c = 0; c < COLS; c++){ grid.push(new Array(ROWS).fill(null)); }
+  }
+
+  function layout(){
+    var land = window.matchMedia ? window.matchMedia('(min-width:900px) and (orientation:landscape)').matches : false;
+    var wide = window.innerWidth >= 700;
+    var availW, availH;
+    if (land){
+      availW = Math.min(window.innerWidth - 32, 1100) - 340 - 8;
+      availH = window.innerHeight - 70;
+    } else {
+      availW = Math.min(window.innerWidth - 32, wide ? 720 : 440) - 8;
+      availH = window.innerHeight - (wide ? 410 : 280);
+    }
+    cell = Math.max(34, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+    boardEl.style.width = (cell * COLS + 8) + 'px';
+    boardEl.style.height = (cell * ROWS + 8) + 'px';
+    boardEl.style.setProperty('--cell', cell + 'px');
+    tiles.forEach(place);
+  }
+
+  function place(t){
+    t.el.style.transform = 'translate(' + (t.col * cell) + 'px,' + (t.row * cell) + 'px)';
+  }
+
+  function makeTile(val, col, row){
+    var el = document.createElement('div');
+    el.className = 'tile ' + (val <= 3 ? 'c1' : val <= 5 ? 'c2' : val <= 7 ? 'c3' : 'c4');
+    var face = document.createElement('div');
+    face.className = 'face';
+    face.textContent = val;
+    el.appendChild(face);
+    var t = {id: nextId++, val: val, col: col, row: row, el: el};
+    el.dataset.id = t.id;
+    tiles.push(t);
+    grid[col][row] = t;
+    place(t);
+    boardEl.insertBefore(el, overlay);
+    return t;
+  }
+
+  function removeTile(t, cls, delay){
+    grid[t.col][t.row] = null;
+    var i = tiles.indexOf(t);
+    if (i >= 0) tiles.splice(i, 1);
+    t.el.classList.add(cls);
+    setTimeout(function(){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); }, delay);
+  }
+
+  function clearSel(){
+    if (sel) sel.el.classList.remove('sel');
+    sel = null;
+    refreshExpr();
+  }
+
+  function refreshExpr(){
+    if (!sel) exprEl.textContent = 'Hedefi veren iki kutuyu bul';
+    else exprEl.textContent = sel.val + ' × ?  = ' + S.target;
+  }
+
+  function say(text){ msgEl.textContent = text; }
+
+  function updateHud(){
+    scoreEl.textContent = S.score;
+    levelEl.textContent = S.level;
+    bestEl.textContent = S.best;
+    targetEl.textContent = S.target || '–';
+  }
+
+  function settled(t){
+    if (t.row === ROWS - 1) return true;
+    var below = grid[t.col][t.row + 1];
+    return !!below && settled(below);
+  }
+
+  function dropTile(val){
+    var cols = [];
+    for (var c = 0; c < COLS; c++){
+      var r = ROWS - 1;
+      while (r > 0 && grid[c][r]) r--;
+      if (!grid[c][r] && r >= 2) cols.push([c, r]);
+    }
+    if (!cols.length) return null;
+    var pos = pick(cols);
+    var t = makeTile(val, pos[0], pos[1]);
+    t.el.classList.add('appear');
+    return t;
+  }
+
+  function newTarget(){
+    var tg = null, pool, guard = 0;
+    if (S.table && !tiles.some(function(t){ return t.val === S.table && settled(t); })) dropTile(S.table);
+    while (tiles.filter(settled).length < 2 && guard++ < 3) dropTile(rand(1, 10));
+    pool = tiles.filter(settled);
+    if (pool.length < 2) pool = tiles.slice();
+    for (var i = 0; i < 160 && tg === null; i++){
+      var a, b;
+      if (S.table){
+        var base = pool.filter(function(t){ return t.val === S.table; });
+        if (!base.length || pool.length < 2) break;
+        a = pick(base); b = pick(pool);
+      } else {
+        a = pick(pool); b = pick(pool);
+      }
+      if (!a || !b || a === b) continue;
+      var p = a.val * b.val;
+      if (p === S.target && i < 60) continue;
+      if (!S.table && p < (i < 100 ? 4 : 2)) continue;
+      tg = p;
+    }
+    if (tg === null){
+      var y = rand(2, 10);
+      if (S.table){
+        dropTile(y);
+        tg = S.table * y;
+      } else {
+        var x = rand(2, 10);
+        dropTile(x); dropTile(y);
+        tg = x * y;
+      }
+    }
+    S.target = tg;
+    targetEl.classList.remove('bump');
+    void targetEl.offsetWidth;
+    targetEl.classList.add('bump');
+    updateHud();
+  }
+
+  function onTile(t){
+    if (!S.running || S.paused) return;
+    if (!sel){ sel = t; t.el.classList.add('sel'); refreshExpr(); return; }
+    if (sel === t){ clearSel(); return; }
+    var a = sel, p = a.val * t.val;
+    a.el.classList.remove('sel');
+    sel = null;
+    if (p === S.target){
+      S.streak++;
+      var pts = 100 + (S.level - 1) * 20 + Math.min(S.streak - 1, 5) * 10;
+      S.score += pts;
+      S.hits++;
+      S.level = 1 + Math.floor(S.hits / 5);
+      if (S.score > S.best){
+        S.best = S.score;
+        try { localStorage.setItem('carpimYagmuru.best.' + S.dur, String(S.best)); } catch (e) {}
+      }
+      say(a.val + ' × ' + t.val + ' = ' + p + '  +' + pts + (S.streak > 1 ? '  (' + S.streak + ' seri)' : ''));
+      removeTile(a, 'pop', 360);
+      removeTile(t, 'pop', 360);
+      refreshExpr();
+      newTarget();
+    } else {
+      S.streak = 0;
+      S.score = Math.max(0, S.score - 10);
+      say(a.val + ' × ' + t.val + ' = ' + p + ', hedef ' + S.target + ' değil  −10');
+      [a, t].forEach(function(x){
+        x.el.classList.remove('shake');
+        void x.el.offsetWidth;
+        x.el.classList.add('shake');
+      });
+      refreshExpr();
+      updateHud();
+    }
+  }
+
+  function spawnValue(){
+    return rand(1, 10);
+  }
+
+  function spawn(){
+    var free = [];
+    for (var c = 0; c < COLS; c++){ if (!grid[c][0]) free.push(c); }
+    if (!free.length) return;
+    makeTile(spawnValue(), pick(free), 0);
+  }
+
+  function moveDown(){
+    for (var c = 0; c < COLS; c++){
+      for (var r = ROWS - 2; r >= 0; r--){
+        var t = grid[c][r];
+        if (t && !grid[c][r + 1]){
+          grid[c][r] = null; grid[c][r + 1] = t; t.row = r + 1; place(t);
+        }
+      }
+    }
+  }
+
+  function stuckOnTop(){
+    for (var c = 0; c < COLS; c++){
+      var top = 0;
+      while (top < ROWS && !grid[c][top]) top++;
+      if (top > 1) continue;
+      var solid = true;
+      for (var r = top; r < ROWS; r++){
+        if (!grid[c][r]){ solid = false; break; }
+      }
+      if (solid) return true;
+    }
+    return false;
+  }
+
+  function schedule(){
+    clearTimeout(timer);
+    boardEl.style.setProperty('--tick', tickMs() + 'ms');
+    timer = setTimeout(tick, tickMs());
+  }
+
+  function tick(){
+    if (!S.running || S.paused) return;
+    moveDown();
+    S.t++;
+    if (S.t % spawnEvery() === 0) spawn();
+    if (S.running && stuckOnTop()){ gameOver(); return; }
+    if (S.running) schedule();
+  }
+
+  function updateTime(){
+    timeEl.textContent = Math.max(0, S.left);
+    timeFill.style.width = Math.max(0, S.left / S.dur * 100) + '%';
+    timeFill.classList.toggle('low', S.left <= 10);
+  }
+
+  function stopClock(){ clearInterval(clk); clk = null; }
+
+  function startClock(){
+    stopClock();
+    clk = setInterval(function(){
+      S.left--;
+      updateTime();
+      if (S.left <= 0) gameOver(true);
+    }, 1000);
+  }
+
+  function buildDurChips(){
+    durChipsEl.innerHTML = '';
+    [60, 90, 120].forEach(function(n){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = n + ' sn';
+      b.setAttribute('aria-pressed', S.dur === n ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        S.dur = n; S.left = n;
+        loadBest(); updateHud(); updateTime();
+        durChipsEl.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      durChipsEl.appendChild(b);
+    });
+  }
+
+  function buildChips(){
+    chipsEl.innerHTML = '';
+    var list = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    list.forEach(function(n){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (n === 0 ? ' wide' : '');
+      b.textContent = n === 0 ? 'Karışık' : n;
+      b.setAttribute('aria-pressed', S.table === n ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        S.table = n;
+        chipsEl.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function showOverlay(title, text, btnText, handler, withChips){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovBtn.textContent = btnText;
+    ovBtn.onclick = handler;
+    optsEl.hidden = !withChips;
+    if (withChips){ buildChips(); buildDurChips(); }
+    overlay.hidden = false;
+  }
+
+  function showMenu(){
+    stopClock();
+    S.left = S.dur;
+    loadBest(); updateHud(); updateTime();
+    S.running = false;
+    S.paused = false;
+    clearTimeout(timer);
+    pauseBtn.textContent = 'Duraklat';
+    showOverlay('Çarpım Yağmuru',
+      'Süre dolmadan en çok puanı topla. Çarpımı hedefe eşit iki kutuya dokun.',
+      'Başla', start, true);
+  }
+
+  function gameOver(timeUp){
+    stopClock();
+    S.running = false;
+    clearTimeout(timer);
+    var record = S.score > 0 && S.score >= S.best;
+    showOverlay(timeUp === true ? 'Süre doldu' : 'Kutular doldu',
+      'Skor: ' + S.score + (record ? '. Yeni rekor!' : '. Rekor (' + S.dur + ' sn): ' + S.best + '.'),
+      'Tekrar oyna', start, false);
+    pauseBtn.textContent = 'Duraklat';
+  }
+
+  function setPaused(p){
+    if (!S.running) return;
+    S.paused = p;
+    pauseBtn.textContent = p ? 'Devam' : 'Duraklat';
+    if (p){
+      clearTimeout(timer);
+      stopClock();
+      showOverlay('Duraklatıldı', 'Hazır olduğunda devam et.', 'Devam', function(){ setPaused(false); }, false);
+    } else {
+      overlay.hidden = true;
+      schedule();
+      startClock();
+    }
+  }
+
+  function start(){
+    clearTimeout(timer);
+    tiles.forEach(function(t){ if (t.el.parentNode) t.el.parentNode.removeChild(t.el); });
+    tiles = []; resetGrid(); sel = null;
+    S.score = 0; S.level = 1; S.hits = 0; S.streak = 0; S.t = 0; S.target = 0; S.paused = false; S.running = true; S.left = S.dur; loadBest();
+    var cols = [0, 1, 2, 3, 4], n = rand(4, 5);
+    for (var i = cols.length - 1; i > 0; i--){ var j = rand(0, i); var tmp = cols[i]; cols[i] = cols[j]; cols[j] = tmp; }
+    for (var k = 0; k < n; k++){
+      makeTile(k === 0 && S.table ? S.table : rand(1, 10), cols[k], ROWS - 1);
+    }
+    overlay.hidden = true;
+    pauseBtn.textContent = 'Duraklat';
+    say(tableName());
+    refreshExpr();
+    newTarget();
+    schedule();
+    updateTime();
+    startClock();
+  }
+
+  boardEl.addEventListener('pointerdown', function(e){
+    var el = e.target.closest ? e.target.closest('.tile') : null;
+    if (!el) return;
+    var id = parseInt(el.dataset.id, 10);
+    var t = tiles.find(function(x){ return x.id === id; });
+    if (t) onTile(t);
+  });
+
+  pauseBtn.addEventListener('click', function(){
+    if (S.running) setPaused(!S.paused);
+  });
+  menuBtn.addEventListener('click', showMenu);
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden && S.running && !S.paused) setPaused(true);
+  });
+  window.addEventListener('resize', layout);
+
+  resetGrid();
+  layout();
+  updateHud();
+  showMenu();
+})();
+</script>
+</body>
+</html>

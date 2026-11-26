@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yuvarlama Doğrusu</title>
+<style>
+:root{
+  /* Düzen: tek sütun. Üstte soru ilerlemesi, ortada sayı doğrusu kartı, altında adım paneli ve geri bildirim. */
+  --bg:#eef4f8; --card:#ffffff; --ink:#15324a; --dim:#5a7184; --line:#c9d8e4;
+  --accent:#2468e8; --accent-soft:#e3edff; --accent-ink:#ffffff;
+  --good:#14915f; --good-bg:#dff5ea; --bad:#d9442f; --bad-bg:#fde6e1;
+  --warn-bg:#fff3cf; --warn-ink:#8a5a00;
+  --sun:#f6c445; --sun-ink:#3a2c00; --shadow:rgba(21,50,74,.14);
+  --display:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1a24; --card:#16293a; --ink:#e9f1f7; --dim:#93a9ba; --line:#2d465a;
+    --accent:#6aa2ff; --accent-soft:#1d3856; --accent-ink:#0b1b2d;
+    --good:#4fd39b; --good-bg:#12372b; --bad:#ff8a74; --bad-bg:#3b1d19;
+    --warn-bg:#3a3012; --warn-ink:#f6c445;
+    --sun:#f6c445; --sun-ink:#2b2100; --shadow:rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1a24; --card:#16293a; --ink:#e9f1f7; --dim:#93a9ba; --line:#2d465a;
+  --accent:#6aa2ff; --accent-soft:#1d3856; --accent-ink:#0b1b2d;
+  --good:#4fd39b; --good-bg:#12372b; --bad:#ff8a74; --bad-bg:#3b1d19;
+  --warn-bg:#3a3012; --warn-ink:#f6c445;
+  --sun:#f6c445; --sun-ink:#2b2100; --shadow:rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--body); font-size:16px; line-height:1.45;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:16px;
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{max-width:660px; margin:0 auto; display:grid; gap:14px}
+button{font:inherit; color:inherit; cursor:pointer}
+button:focus-visible, .end:focus-visible{outline:3px solid var(--accent); outline-offset:3px}
+h1,h2{font-family:var(--display); font-weight:600; margin:0; text-wrap:balance}
+h1{font-size:clamp(26px,6vw,38px); line-height:1.1}
+h2{font-size:clamp(24px,5.5vw,34px)}
+.lbl{display:block; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:8px}
+.card{background:var(--card); border:2px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 4px 0 var(--shadow); min-width:0}
+
+/* üst bilgi */
+.top{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap}
+.hud{display:flex; gap:18px}
+.stat{display:grid; gap:0; text-align:right}
+.stat span{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--dim)}
+.stat b{font:600 26px/1.1 var(--display); font-variant-numeric:tabular-nums}
+.bar{height:10px; border-radius:6px; background:var(--line); overflow:hidden}
+.bar i{display:block; height:100%; width:0; background:var(--accent); border-radius:6px; transition:width .35s ease}
+
+/* menü */
+.menu{display:grid; gap:18px}
+.menu p{margin:0; color:var(--dim); max-width:50ch}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{min-height:46px; padding:0 18px; border-radius:12px; border:2px solid var(--line); background:var(--card); font:500 20px/1 var(--display)}
+.chip[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.leveldesc{margin-top:10px!important; min-height:3em; color:var(--ink)!important}
+.primary{min-height:54px; padding:0 30px; border:0; border-radius:14px; background:var(--accent); color:var(--accent-ink); font:600 24px/1 var(--display); box-shadow:0 4px 0 var(--shadow); justify-self:start}
+.primary:active{transform:translateY(2px)}
+.ghost{min-height:46px; padding:0 20px; border-radius:12px; border:2px solid var(--line); background:transparent; font:500 19px/1 var(--display)}
+
+/* oyun */
+.prompt{margin:0; font:500 clamp(20px,4.6vw,28px)/1.25 var(--display); text-align:center; text-wrap:balance}
+.prompt b{color:var(--accent); font-weight:600}
+.stage{display:grid; gap:6px}
+svg{display:block; width:100%; height:auto; overflow:visible; max-width:100%}
+svg text{font-family:var(--display)}
+.off{display:none}
+.axis{stroke:var(--ink); stroke-width:5; stroke-linecap:round}
+.tick{stroke:var(--dim); stroke-width:2}
+.tick.mid{stroke:var(--accent); stroke-width:4}
+.midlbl{fill:var(--accent); font-size:20px; font-weight:500; text-anchor:middle}
+.pinline{stroke:var(--ink); stroke-width:3}
+.pinbox{fill:var(--sun)}
+.pintip{fill:var(--sun)}
+.pintxt{fill:var(--sun-ink); font-size:26px; font-weight:600; text-anchor:middle; dominant-baseline:central}
+.dot{fill:var(--sun); stroke:var(--ink); stroke-width:3}
+.place{fill:transparent; cursor:pointer}
+.mark{fill:none; stroke:var(--bad); stroke-width:4}
+.end{cursor:pointer; outline:none}
+.end circle{fill:var(--card); stroke:var(--accent); stroke-width:5; transition:fill .15s}
+.end text{fill:var(--ink); font-size:25px; font-weight:600; text-anchor:middle; dominant-baseline:central; pointer-events:none}
+.end:hover circle{fill:var(--accent-soft)}
+.end.dim{cursor:default}
+.end.dim circle{stroke:var(--line)}
+.end.dim text{fill:var(--dim)}
+.end.dim:hover circle{fill:var(--card)}
+.end.good circle{fill:var(--good-bg); stroke:var(--good)}
+.end.bad circle{fill:var(--bad-bg); stroke:var(--bad)}
+.end.locked{cursor:default}
+.travel{stroke:var(--good); stroke-width:8; stroke-linecap:round; stroke-dasharray:1; fill:none}
+.travel.go{animation:draw .6s ease-out forwards}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.hintrow{text-align:center; font-size:14px; color:var(--dim); min-height:20px}
+
+/* adım paneli */
+.steps{display:grid; gap:12px; justify-items:center; text-align:center}
+.stepmsg{font:500 clamp(19px,4.4vw,26px)/1.3 var(--display); text-wrap:balance; max-width:30ch}
+.stepmsg:empty{display:none}
+.stepbtns{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; width:100%}
+.stepbtns.col{flex-direction:column; align-items:stretch; max-width:520px}
+.dbtn{min-width:64px; min-height:76px; padding:0 14px; border-radius:14px; border:3px solid var(--line); background:var(--card); font:600 clamp(38px,10vw,54px)/1 var(--display); font-variant-numeric:tabular-nums}
+.rbtn{flex:1 1 200px; min-height:60px; padding:10px 16px; border-radius:14px; border:3px solid var(--line); background:var(--card); font:500 clamp(18px,4.2vw,22px)/1.3 var(--display)}
+.stepbtns.col .rbtn{flex:none; text-align:left}
+.dbtn:hover, .rbtn:hover{background:var(--accent-soft)}
+.dbtn.wrong, .rbtn.wrong{border-color:var(--bad); background:var(--bad-bg)}
+.dbtn.right, .rbtn.right{border-color:var(--good); background:var(--good-bg)}
+.stepwarn{background:var(--bad-bg); color:var(--bad); border:2px solid var(--bad); border-radius:12px; padding:8px 14px; font-weight:700; max-width:46ch}
+.stepok{background:var(--good-bg); color:var(--good); border:2px solid var(--good); border-radius:12px; padding:8px 14px; font-weight:700; max-width:46ch}
+
+.fb{border-radius:16px; padding:14px 16px; display:grid; gap:8px; justify-items:center; text-align:center; border:2px solid transparent}
+.fb.good{background:var(--good-bg); border-color:var(--good)}
+.fb.bad{background:var(--bad-bg); border-color:var(--bad)}
+.fb.warn{background:var(--warn-bg); border-color:var(--sun)}
+.fb h3{margin:0; font:600 clamp(22px,5vw,28px)/1.2 var(--display)}
+.fb.good h3{color:var(--good)} .fb.bad h3{color:var(--bad)} .fb.warn h3{color:var(--warn-ink)}
+.fb p{margin:0; max-width:44ch}
+.fb .why{display:grid; gap:4px}
+.bignum{display:flex; gap:4px; justify-content:center; font:600 clamp(40px,10vw,60px)/1 var(--display); font-variant-numeric:tabular-nums}
+.bignum span{padding:0 6px; border-radius:8px}
+.bignum .hl{background:var(--sun); color:var(--sun-ink)}
+.bignum.mini{font-size:26px; gap:2px; flex:none}
+.bignum.mini span{padding:0 3px; border-radius:5px}
+.nextrow{display:flex; justify-content:center}
+
+/* sonuç */
+.result{display:grid; gap:16px; justify-items:center; text-align:center}
+.stars{display:flex; gap:6px; line-height:1}
+.stars svg{width:44px; height:44px}
+.big{font:600 clamp(40px,10vw,64px)/1 var(--display)}
+.big small{font-size:.45em; color:var(--dim); font-weight:500}
+.mlist{display:grid; gap:8px; width:100%; text-align:left}
+.mhead{font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); text-align:center}
+.mrow{display:flex; align-items:center; gap:12px; border:2px solid var(--line); border-radius:12px; padding:8px 12px; background:var(--card)}
+.mrow .txt{min-width:0}
+.tag{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); margin-right:6px}
+.mok{font:500 24px/1.2 var(--display); color:var(--good); text-align:center}
+.actions{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+
+@media (min-width:700px){
+  body{font-size:19px}
+  .wrap{max-width:820px; gap:18px}
+  .card{padding:24px}
+  .stat b{font-size:34px}
+  .stat span{font-size:13px}
+  .bar{height:12px}
+  .chip{min-height:56px; font-size:24px; padding:0 24px}
+  .primary{min-height:64px; font-size:30px; padding:0 40px}
+  .ghost{min-height:56px; font-size:23px}
+  .hintrow{font-size:17px}
+  .fb{padding:20px 24px}
+  .bignum.mini{font-size:34px}
+  .mrow{padding:10px 16px}
+  .dbtn{min-width:84px; min-height:96px}
+  .stepwarn,.stepok{font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}.backlink{display:block;width:fit-content;margin:0 auto;padding:18px 8px 8px;font:600 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;opacity:.78}</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>Yuvarlama Doğrusu</h1>
+    <div class="hud" id="hud" aria-live="polite" hidden>
+      <div class="stat"><span>Soru</span><b id="qNo">1/10</b></div>
+      <div class="stat"><span>Puan</span><b id="score">0</b></div>
+      <div class="stat"><span>Seri</span><b id="streak">0</b></div>
+    </div>
+  </header>
+
+  <section class="card menu" id="menu">
+    <div>
+      <span class="lbl">Seviye</span>
+      <div class="chips" id="levelChips" role="group" aria-label="Seviye"></div>
+      <p class="leveldesc" id="levelDesc"></p>
+    </div>
+    <div>
+      <span class="lbl">Konu</span>
+      <div class="chips" id="modeChips" role="group" aria-label="Konu"></div>
+    </div>
+    <div>
+      <span class="lbl">Soru sayısı</span>
+      <div class="chips" id="totalChips" role="group" aria-label="Soru sayısı"></div>
+    </div>
+    <div id="hintBlock">
+      <span class="lbl">Orta nokta ipucu</span>
+      <div class="chips" id="hintChips" role="group" aria-label="Orta nokta ipucu"></div>
+    </div>
+    <button class="primary" id="startBtn" type="button">Başla</button>
+  </section>
+
+  <section id="game" hidden>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+  </section>
+  <section class="card stage" id="stage" hidden>
+    <p class="prompt" id="prompt"></p>
+    <svg id="line" viewBox="0 0 600 200" role="img" aria-label="Sayı doğrusu"></svg>
+    <div class="hintrow" id="hintRow"></div>
+  </section>
+  <section class="card steps" id="steps" hidden aria-live="polite">
+    <div class="stepmsg" id="stepMsg"></div>
+    <div class="stepbtns" id="stepBtns"></div>
+    <div class="stepwarn" id="stepWarn" hidden></div>
+    <div class="stepok" id="stepOk" hidden></div>
+  </section>
+  <section class="fb" id="fb" hidden aria-live="polite"></section>
+  <div class="nextrow" id="nextRow" hidden><button class="primary" id="nextBtn" type="button">Sonraki</button></div>
+
+  <section class="card result" id="result" hidden></section>
+</main>
+<a class="backlink" href="./">← Tüm oyunlar</a>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var GEO = {X0: 74, X1: 526, Y: 120};
+  var W = GEO.X1 - GEO.X0;
+  var LEVELS = {
+    kolay: {name: 'Kolay', pts: 10, desc: 'Sayı doğruda görünür. Hangi uca daha yakın olduğuna dokun. Konuyu ilk tanıtırken uygun.'},
+    orta:  {name: 'Orta',  pts: 12, desc: 'Sayı doğruda görünmez. Önce karar veren basamağa, sonra kurala dokun, en son yuvarlanacak ucu seç.'},
+    zor:   {name: 'Zor',   pts: 15, desc: 'Sayıyı doğruya sen yerleştirirsin, sonra ucu seçersin ve nedenini söylersin. Orta nokta ipucu yok.'}
+  };
+  var S = {level:'kolay', mode:'on', total:10, hint:true, i:0, score:0, streak:0, correct:0,
+           cur:null, stage:'', qm:[], marked:false, endPick:null, mistakes:[], used:{}};
+  var autoT = null, stageT = null;
+
+  function rand(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function roundTo(v, b){ return Math.floor((v + b / 2) / b) * b; }
+  function baseName(b){ return b === 10 ? 'onluğa' : 'yüzlüğe'; }
+  function placeName(b){ return b === 10 ? 'birler' : 'onlar'; }
+  function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+  function dat(n){
+    var suf = 'e';
+    if (n % 100 !== 0){
+      suf = {1:'a', 2:'ye', 3:'a', 4:'a', 5:'ye', 6:'a', 7:'e', 8:'e', 9:'a'}[Math.floor(n / 10) % 10];
+    }
+    return n + "'" + suf;
+  }
+  function ruleText(d){
+    return d >= 5 ? "5 veya 5'ten büyük, yukarı yuvarlanır." : "5'ten küçük, aşağı yuvarlanır.";
+  }
+  function bestKey(){ return 'yuvarlamaDogrusu.best.' + S.level + '.' + S.mode + '.' + S.total; }
+  function getBest(){ try { return parseInt(localStorage.getItem(bestKey()), 10) || 0; } catch (e) { return 0; } }
+  function setBest(v){ try { localStorage.setItem(bestKey(), String(v)); } catch (e) {} }
+  function hintOn(){ return S.hint && S.level !== 'zor'; }
+
+  /* ---------- soru üretimi ---------- */
+  function makeQuestion(){
+    var base = S.mode === 'on' ? 10 : S.mode === 'yuz' ? 100 : pick([10, 100]);
+    var q = null;
+    for (var tries = 0; tries < 60; tries++){
+      var lo, off;
+      if (base === 10){ lo = rand(1, 39) * 10; off = Math.random() < 0.15 ? 5 : rand(1, 9); }
+      else { lo = rand(1, 9) * 100; off = Math.random() < 0.15 ? 50 : rand(10, 90); }
+      var v = lo + off;
+      if (S.used[v + '/' + base]) continue;
+      q = {v: v, base: base, lo: lo, hi: lo + base, mid: off === base / 2, ans: roundTo(v, base)};
+      break;
+    }
+    if (!q){
+      var l2 = base === 10 ? rand(1, 39) * 10 : rand(1, 9) * 100, o2 = base === 10 ? rand(1, 9) : rand(10, 90);
+      q = {v: l2 + o2, base: base, lo: l2, hi: l2 + base, mid: o2 === base / 2, ans: roundTo(l2 + o2, base)};
+    }
+    S.used[q.v + '/' + base] = true;
+    return q;
+  }
+
+  function info(q, picked){
+    var s = String(q.v), idx = q.base === 10 ? s.length - 1 : s.length - 2;
+    var d = parseInt(s.charAt(idx), 10);
+    return {v: q.v, base: q.base, lo: q.lo, hi: q.hi, picked: picked, ans: q.ans, d: d, idx: idx, up: d >= 5, mid: q.mid, n: 1};
+  }
+
+  function noteFor(type, m){
+    var pn = cap(placeName(m.base));
+    if (type === 'digit') return 'Karar veren basamak ' + placeName(m.base) + ' basamağıydı (' + m.d + ').';
+    if (type === 'rule') return pn + ' basamağı ' + m.d + ': ' + ruleText(m.d);
+    if (type === 'end') return m.v + ' → ' + m.ans + '. Sen ' + m.picked + ' dedin. ' + pn + ' basamağı ' + m.d + ', ' + (m.up ? 'yukarı' : 'aşağı') + ' yuvarlanır.';
+    if (type === 'reason') return 'Gerekçe yanlıştı. Doğrusu: ' + pn + ' basamağı ' + m.d + ': ' + ruleText(m.d);
+    var mid = m.lo + m.base / 2;
+    return m.v + ' sayısı ' + m.lo + ' ile ' + m.hi + ' arasında, orta noktanın ' + (m.v < mid ? 'solunda' : m.v > mid ? 'sağında' : 'üzerinde') + '.';
+  }
+  var TAGS = {digit: 'Basamak', rule: 'Kural', end: 'Uç', reason: 'Gerekçe', place: 'Yer'};
+
+  function addMistake(type, picked){
+    if (S.qm.some(function(x){ return x.type === type; })) return;
+    var m = info(S.cur, picked);
+    m.type = type;
+    m.note = noteFor(type, m);
+    S.qm.push(m);
+    S.mistakes.push(m);
+  }
+
+  /* ---------- çizim ---------- */
+  function renderLine(q){
+    var X0 = GEO.X0, X1 = GEO.X1, Y = GEO.Y;
+    var mx = X0 + (q.v - q.lo) / q.base * W;
+    var showPin = S.level === 'kolay';
+    var s = '<line class="axis" x1="' + X0 + '" y1="' + Y + '" x2="' + X1 + '" y2="' + Y + '"/>';
+    for (var i = 1; i < 10; i++){
+      var x = X0 + W * i / 10, isMid = i === 5 && hintOn(), h = isMid ? 20 : 10;
+      s += '<line class="tick' + (isMid ? ' mid' : '') + '" x1="' + x + '" y1="' + (Y - h) + '" x2="' + x + '" y2="' + (Y + h) + '"/>';
+    }
+    if (hintOn()){
+      s += '<text class="midlbl" x="' + (X0 + W / 2) + '" y="' + (Y + 56) + '">ortası ' + (q.lo + q.base / 2) + '</text>';
+    }
+    s += '<g id="ov"></g>';
+    if (S.level === 'zor'){
+      s += '<rect class="place" id="placeRect" x="' + X0 + '" y="' + (Y - 48) + '" width="' + W + '" height="96" style="pointer-events:none"/>';
+    }
+    s += '<g id="pinA" class="' + (showPin ? '' : 'off') + '">' +
+         '<line class="pinline" x1="' + mx + '" y1="' + (Y - 10) + '" x2="' + mx + '" y2="' + (Y - 40) + '"/>' +
+         '<rect class="pinbox" x="' + (mx - 42) + '" y="' + (Y - 88) + '" width="84" height="44" rx="12"/>' +
+         '<path class="pintip" d="M' + (mx - 9) + ',' + (Y - 45) + ' L' + mx + ',' + (Y - 33) + ' L' + (mx + 9) + ',' + (Y - 45) + ' Z"/>' +
+         '<text class="pintxt" x="' + mx + '" y="' + (Y - 65) + '">' + q.v + '</text></g>';
+    [[q.lo, X0], [q.hi, X1]].forEach(function(e){
+      s += '<g class="end" data-val="' + e[0] + '" tabindex="0" role="button" aria-label="' + e[0] + '">' +
+           '<circle cx="' + e[1] + '" cy="' + Y + '" r="40"/><text x="' + e[1] + '" y="' + (Y + 1) + '">' + e[0] + '</text></g>';
+    });
+    s += '<circle id="pinB" class="dot' + (showPin ? '' : ' off') + '" cx="' + mx + '" cy="' + Y + '" r="9" pointer-events="none"/>';
+    var svg = $('line');
+    svg.innerHTML = s;
+    svg.querySelectorAll('.end').forEach(function(g){
+      var val = parseInt(g.getAttribute('data-val'), 10);
+      g.addEventListener('click', function(){ answer(val); });
+      g.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); answer(val); }
+      });
+    });
+    var pr = $('placeRect');
+    if (pr) pr.addEventListener('click', onPlace);
+  }
+
+  function revealPin(){
+    $('pinA').classList.remove('off');
+    $('pinB').classList.remove('off');
+  }
+
+  function numNode(m, mini){
+    var el = document.createElement('div');
+    el.className = 'bignum' + (mini ? ' mini' : '');
+    var s = String(m.v);
+    for (var i = 0; i < s.length; i++){
+      var sp = document.createElement('span');
+      sp.textContent = s.charAt(i);
+      if (i === m.idx) sp.className = 'hl';
+      el.appendChild(sp);
+    }
+    return el;
+  }
+
+  function reasonText(m){
+    return cap(placeName(m.base)) + ' basamağı ' + m.d + ', ' + (m.up ? "5 veya 5'ten büyük. Yukarı yuvarlanır: " : "5'ten küçük. Aşağı yuvarlanır: ") + m.v + ' → ' + m.ans + '.';
+  }
+
+  /* ---------- akış ---------- */
+  function show(id, on){ $(id).hidden = !on; }
+
+  function view(name){
+    show('menu', name === 'menu');
+    show('game', name === 'game');
+    show('stage', name === 'game');
+    show('result', name === 'result');
+    show('hud', name === 'game');
+    show('steps', false);
+    show('fb', false);
+    show('nextRow', false);
+  }
+
+  function updateHud(){
+    $('qNo').textContent = Math.min(S.i + 1, S.total) + '/' + S.total;
+    $('score').textContent = S.score;
+    $('streak').textContent = S.streak;
+    $('barFill').style.width = (S.i / S.total * 100) + '%';
+  }
+
+  function nextQuestion(){
+    clearTimeout(autoT);
+    clearTimeout(stageT);
+    if (S.i >= S.total){ finish(); return; }
+    S.cur = makeQuestion();
+    S.qm = [];
+    S.marked = false;
+    S.endPick = null;
+    show('fb', false);
+    show('nextRow', false);
+    var q = S.cur;
+    var p = $('prompt');
+    p.textContent = '';
+    var b = document.createElement('b');
+    b.textContent = q.v;
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(' sayısını ' + baseName(q.base) + ' yuvarla.' + (S.level === 'kolay' ? ' Hangi uca daha yakın?' : '')));
+    renderLine(q);
+    var hr = '';
+    if (S.level === 'zor') hr = q.base === 10 ? 'Çentikler birer birer ilerliyor.' : 'Çentikler onar onar ilerliyor.';
+    else if (hintOn()) hr = 'Orta noktanın sağındaysa sağ uca, solundaysa sol uca yuvarlanır.';
+    $('hintRow').textContent = hr;
+    updateHud();
+    S.stage = S.level === 'kolay' ? 'end' : S.level === 'orta' ? 'digit' : 'place';
+    enterStage();
+  }
+
+  function clearPanel(){
+    $('stepBtns').innerHTML = '';
+    $('stepBtns').className = 'stepbtns';
+    show('stepWarn', false);
+    show('stepOk', false);
+  }
+
+  function warn(text){ var w = $('stepWarn'); w.textContent = text; w.hidden = false; }
+
+  function enterStage(){
+    var q = S.cur, m = info(q, null), st = S.stage;
+    $('line').querySelectorAll('.end').forEach(function(g){
+      g.classList.toggle('dim', st !== 'end' && !S.marked);
+    });
+    var pr = $('placeRect');
+    if (pr) pr.style.pointerEvents = st === 'place' ? 'all' : 'none';
+    clearPanel();
+    var msg = $('stepMsg'), btns = $('stepBtns');
+    var needPanel = !(S.level === 'kolay');
+    show('steps', needPanel);
+    if (!needPanel) return;
+
+    if (st === 'digit'){
+      msg.textContent = 'Karar veren rakama dokun.';
+      String(q.v).split('').forEach(function(ch, idx){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'dbtn'; b.textContent = ch;
+        b.setAttribute('aria-label', (idx + 1) + '. rakam ' + ch);
+        b.addEventListener('click', function(){
+          if (S.stage !== 'digit') return;
+          if (idx === m.idx){
+            b.classList.add('right');
+            S.stage = 'wait';
+            stageT = setTimeout(function(){ S.stage = 'rule'; enterStage(); }, 450);
+          } else {
+            b.classList.add('wrong');
+            addMistake('digit', null);
+            warn('Bu rakam değil. ' + cap(baseName(q.base)) + ' yuvarlarken ' + placeName(q.base) + ' basamağına bakılır.');
+          }
+        });
+        btns.appendChild(b);
+      });
+    } else if (st === 'rule'){
+      msg.textContent = 'Rakam ' + m.d + '. Hangisi doğru?';
+      [["5 veya 5'ten büyük", true], ["5'ten küçük", false]].forEach(function(o){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'rbtn'; b.textContent = o[0];
+        b.addEventListener('click', function(){
+          if (S.stage !== 'rule') return;
+          if (o[1] === m.up){
+            b.classList.add('right');
+            S.stage = 'wait';
+            stageT = setTimeout(function(){ S.stage = 'end'; enterStage(); }, 450);
+          } else {
+            b.classList.add('wrong');
+            addMistake('rule', null);
+            warn(m.d >= 5 ? "5 ve 5'ten büyük rakamlar yukarı yuvarlanır." : "5'ten küçük rakamlar aşağı yuvarlanır.");
+          }
+        });
+        btns.appendChild(b);
+      });
+    } else if (st === 'end'){
+      msg.textContent = S.level === 'orta' ? 'Şimdi doğruda yuvarlanacak uca dokun.' : 'Hangi uca yuvarlanır? Dokun.';
+    } else if (st === 'place'){
+      msg.textContent = q.v + ' sayısı doğrunun neresinde? Doğruya dokunup yerleştir.';
+    } else if (st === 'reason'){
+      msg.textContent = 'Neden ' + dat(q.ans) + ' yuvarlandı?';
+      btns.className = 'stepbtns col';
+      var otherIdx = q.base === 10 ? m.idx - 1 : m.idx + 1;
+      var od = parseInt(String(q.v).charAt(otherIdx), 10);
+      var otherPlace = q.base === 10 ? 'onlar' : 'birler';
+      var correct = cap(placeName(q.base)) + ' basamağı ' + m.d + ': ' + ruleText(m.d);
+      var optB = cap(otherPlace) + ' basamağı ' + od + ': ' + ruleText(od);
+      var optC = cap(placeName(q.base)) + ' basamağı ' + m.d + ': ' + (m.d >= 5 ? "5'ten küçük, aşağı yuvarlanır." : "5 veya 5'ten büyük, yukarı yuvarlanır.");
+      shuffle([[correct, true], [optB, false], [optC, false]]).forEach(function(o){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'rbtn'; b.textContent = o[0];
+        b.addEventListener('click', function(){
+          if (S.stage !== 'reason') return;
+          S.stage = 'wait';
+          if (!o[1]) addMistake('reason', null);
+          finishQuestion();
+        });
+        btns.appendChild(b);
+      });
+    }
+  }
+
+  function onPlace(evt){
+    if (S.stage !== 'place') return;
+    var q = S.cur, svg = $('line'), r = svg.getBoundingClientRect();
+    var x = (evt.clientX - r.left) / r.width * 600;
+    x = Math.max(GEO.X0, Math.min(GEO.X1, x));
+    var val = q.lo + (x - GEO.X0) / W * q.base;
+    var ok = Math.abs(val - q.v) <= q.base / 10 + 1e-9;
+    S.stage = 'wait';
+    var ov = $('ov');
+    if (!ok){
+      addMistake('place', null);
+      ov.insertAdjacentHTML('beforeend', '<circle class="mark" cx="' + x + '" cy="' + GEO.Y + '" r="13"/>');
+    }
+    revealPin();
+    var pr = $('placeRect');
+    if (pr) pr.style.pointerEvents = 'none';
+    clearPanel();
+    $('stepMsg').textContent = '';
+    var box = ok ? $('stepOk') : $('stepWarn');
+    box.textContent = ok ? 'Güzel yerleştirdin!' : q.v + ' burada duruyor. Çentikleri soldaki uçtan sayarak bulabilirsin.';
+    box.hidden = false;
+    stageT = setTimeout(function(){ S.stage = 'end'; enterStage(); }, ok ? 800 : 1900);
+  }
+
+  function markEnd(val){
+    if (S.marked) return;
+    S.marked = true;
+    var q = S.cur;
+    $('line').querySelectorAll('.end').forEach(function(g){
+      var v = parseInt(g.getAttribute('data-val'), 10);
+      g.classList.remove('dim');
+      g.classList.add('locked');
+      g.setAttribute('tabindex', '-1');
+      if (v === q.ans) g.classList.add('good');
+      else if (v === val) g.classList.add('bad');
+    });
+    var mx = GEO.X0 + (q.v - q.lo) / q.base * W;
+    var ex = q.ans === q.lo ? GEO.X0 : GEO.X1;
+    var ov = $('ov');
+    ov.insertAdjacentHTML('beforeend', '<line class="travel" pathLength="1" x1="' + mx + '" y1="' + GEO.Y + '" x2="' + ex + '" y2="' + GEO.Y + '"/>');
+    var tr = ov.lastElementChild;
+    void tr.getBoundingClientRect();
+    tr.classList.add('go');
+  }
+
+  function answer(val){
+    if (S.stage !== 'end') return;
+    var q = S.cur, ok = val === q.ans;
+    S.endPick = val;
+    markEnd(val);
+    if (!ok){ addMistake('end', val); S.stage = 'done'; finishQuestion(); return; }
+    if (S.level === 'zor'){ S.stage = 'reason'; enterStage(); return; }
+    S.stage = 'done';
+    finishQuestion();
+  }
+
+  function finishQuestion(){
+    clearTimeout(stageT);
+    var q = S.cur;
+    S.stage = 'done';
+    show('steps', false);
+    markEnd(S.endPick);
+    revealPin();
+    $('line').querySelectorAll('.end').forEach(function(g){ g.classList.remove('dim'); });
+    var endWrong = S.qm.some(function(x){ return x.type === 'end'; });
+    var clean = S.qm.length === 0;
+    var m = info(q, S.endPick);
+    var fb = $('fb');
+    fb.innerHTML = '';
+    var h = document.createElement('h3');
+    if (clean){
+      S.correct++;
+      S.streak++;
+      S.score += LEVELS[S.level].pts + Math.min(S.streak - 1, 5) * 2;
+      fb.className = 'fb good';
+      h.textContent = 'Doğru! ' + q.v + ' → ' + q.ans;
+      fb.appendChild(h);
+      var p1 = document.createElement('p');
+      p1.textContent = (m.mid ? 'Tam ortada. ' : '') + reasonText(m);
+      fb.appendChild(p1);
+    } else if (!endWrong){
+      S.streak = 0;
+      fb.className = 'fb warn';
+      h.textContent = 'Doğru uç, ama takıldığın yer vardı';
+      fb.appendChild(h);
+      S.qm.forEach(function(x){
+        var p = document.createElement('p');
+        p.textContent = x.note;
+        fb.appendChild(p);
+      });
+    } else {
+      S.streak = 0;
+      fb.className = 'fb bad';
+      h.textContent = 'Bu sefer olmadı';
+      fb.appendChild(h);
+      fb.appendChild(numNode(m, false));
+      var why = document.createElement('div');
+      why.className = 'why';
+      [ q.v + ' sayısı ' + q.lo + ' ile ' + q.hi + ' arasında.',
+        'Bakılacak basamak ' + placeName(q.base) + ' basamağı: ' + m.d + '.' + (m.mid ? ' Tam ortada!' : ''),
+        (m.up ? "Rakam 5 veya 5'ten büyük olduğu için yukarı, " : "Rakam 5'ten küçük olduğu için aşağı, ") + dat(q.ans) + ' yuvarlanır.'
+      ].forEach(function(line){
+        var p = document.createElement('p');
+        p.textContent = line;
+        why.appendChild(p);
+      });
+      fb.appendChild(why);
+    }
+    fb.hidden = false;
+    S.i++;
+    updateHud();
+    var nb = $('nextBtn');
+    nb.textContent = S.i >= S.total ? 'Sonucu gör' : 'Sonraki';
+    show('nextRow', true);
+    if (clean){ autoT = setTimeout(nextQuestion, 2000); }
+  }
+
+  function star(on){
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="' + (on ? 'var(--sun)' : 'none') + '" stroke="' + (on ? 'var(--sun-ink)' : 'var(--line)') + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  }
+
+  function finish(){
+    clearTimeout(autoT);
+    view('result');
+    var pct = S.correct / S.total;
+    var stars = pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct >= 0.5 ? 1 : 0;
+    var prevBest = getBest();
+    var newBest = S.correct > prevBest && S.correct > 0;
+    if (newBest) setBest(S.correct);
+    var r = $('result');
+    r.innerHTML = '';
+    var h = document.createElement('h2');
+    h.textContent = pct === 1 ? 'Hepsi doğru!' : pct >= 0.7 ? 'Çok iyi!' : 'Güzel deneme';
+    r.appendChild(h);
+    var st = document.createElement('div');
+    st.className = 'stars';
+    st.setAttribute('aria-label', stars + ' yıldız');
+    st.innerHTML = star(stars >= 1) + star(stars >= 2) + star(stars >= 3);
+    r.appendChild(st);
+    var big = document.createElement('div');
+    big.className = 'big';
+    big.innerHTML = S.correct + '<small> / ' + S.total + ' doğru</small>';
+    r.appendChild(big);
+    var sub = document.createElement('p');
+    sub.style.margin = '0';
+    sub.textContent = LEVELS[S.level].name + ' seviye. Puan: ' + S.score + (newBest ? '. Yeni en iyi sonuç!' : '. En iyi: ' + Math.max(prevBest, S.correct) + '/' + S.total + '.');
+    r.appendChild(sub);
+
+    var ml = document.createElement('div');
+    ml.className = 'mlist';
+    if (!S.mistakes.length){
+      var ok = document.createElement('div');
+      ok.className = 'mok';
+      ok.textContent = 'Hiç yanlış yapmadın!';
+      ml.appendChild(ok);
+    } else {
+      var seen = {}, rows = [];
+      S.mistakes.forEach(function(m){
+        var k = m.v + '/' + m.base + '/' + m.type;
+        if (seen[k]) seen[k].n++; else { seen[k] = m; rows.push(m); }
+      });
+      var head = document.createElement('div');
+      head.className = 'mhead';
+      head.textContent = 'Takıldığın yerler (' + S.mistakes.length + ')';
+      ml.appendChild(head);
+      rows.slice(0, 8).forEach(function(m){
+        var row = document.createElement('div');
+        row.className = 'mrow';
+        row.appendChild(numNode(m, true));
+        var t = document.createElement('div');
+        t.className = 'txt';
+        var tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = TAGS[m.type];
+        t.appendChild(tag);
+        t.appendChild(document.createTextNode(m.note));
+        row.appendChild(t);
+        ml.appendChild(row);
+      });
+      if (rows.length > 8){
+        var more = document.createElement('div');
+        more.className = 'mhead';
+        more.textContent = '+ ' + (rows.length - 8) + ' tane daha';
+        ml.appendChild(more);
+      }
+    }
+    r.appendChild(ml);
+
+    var act = document.createElement('div');
+    act.className = 'actions';
+    var again = document.createElement('button');
+    again.type = 'button'; again.className = 'primary'; again.textContent = 'Tekrar oyna';
+    again.addEventListener('click', start);
+    var menu = document.createElement('button');
+    menu.type = 'button'; menu.className = 'ghost'; menu.textContent = 'Menü';
+    menu.addEventListener('click', showMenu);
+    act.appendChild(again); act.appendChild(menu);
+    r.appendChild(act);
+    $('qNo').textContent = S.total + '/' + S.total;
+  }
+
+  function start(){
+    clearTimeout(autoT);
+    clearTimeout(stageT);
+    S.i = 0; S.score = 0; S.streak = 0; S.correct = 0; S.mistakes = []; S.used = {};
+    view('game');
+    nextQuestion();
+    window.scrollTo(0, 0);
+  }
+
+  function showMenu(){
+    clearTimeout(autoT);
+    clearTimeout(stageT);
+    view('menu');
+  }
+
+  function chipGroup(el, items, current, onPick){
+    el.innerHTML = '';
+    items.forEach(function(it){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = it[1];
+      b.setAttribute('aria-pressed', current() === it[0] ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        onPick(it[0]);
+        el.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function syncLevel(){
+    $('levelDesc').textContent = LEVELS[S.level].desc;
+    $('hintBlock').hidden = S.level === 'zor';
+  }
+
+  chipGroup($('levelChips'), [['kolay', 'Kolay'], ['orta', 'Orta'], ['zor', 'Zor']], function(){ return S.level; }, function(v){ S.level = v; syncLevel(); });
+  chipGroup($('modeChips'), [['on', 'Onluğa'], ['yuz', 'Yüzlüğe'], ['kar', 'Karışık']], function(){ return S.mode; }, function(v){ S.mode = v; });
+  chipGroup($('totalChips'), [[10, '10'], [15, '15'], [20, '20']], function(){ return S.total; }, function(v){ S.total = v; });
+  chipGroup($('hintChips'), [[true, 'Açık'], [false, 'Kapalı']], function(){ return S.hint; }, function(v){ S.hint = v; });
+
+  $('startBtn').addEventListener('click', start);
+  $('nextBtn').addEventListener('click', nextQuestion);
+  syncLevel();
+  view('menu');
+})();
+</script>
+</body>
+</html>
